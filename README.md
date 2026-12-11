@@ -1,0 +1,56 @@
+# Bridge Customizer 0.4.0
+
+Single-player preview for Rogue Trader 1.7.1.1 on Windows with Unity Mod Manager. No game assets are bundled.
+
+## Updating
+
+Close Rogue Trader and replace BridgeCustomizer.dll, Info.json and README.md in the existing mod folder. Keep Settings.xml. Start the game once after updating. Existing settings are preserved.
+
+## Change themes
+
+Select a theme or toggle an option in Unity Mod Manager. The mod saves the choice immediately. The current bridge stays unchanged until you reload a save on the bridge or return to the bridge from another area. You can load an existing save without making a new one. Walking around within the same loaded area does not apply changes.
+
+## Ambient characters
+
+The mod adds 26 Dogmatic, 13 Heretical or 14 Iconoclast characters. These counts exclude disabled placements and the Iconoclast ceremony crowds. They have not yet been compared with saves where the game changed the bridge naturally.
+
+With original scripts enabled, 26 Dogmatic, 12 Heretical and 14 Iconoclast characters use the original game routines. One Heretical routine changes combat mode, so that actor uses animation-only playback. The UMM panel reports launches and fallbacks.
+
+Turn off **Use original ambient scripts where available** and reload the bridge to use animation-only playback for the whole crowd. If a checked routine is missing, contains an unsupported command or throws at launch, the mod attempts animation-only playback for that character. An already launched script can finish or be interrupted normally.
+
+The mod supplies a separate temporary scene state marked to skip serialization for the original script players. It disposes this state before the temporary characters on area unload. The game still runs its normal cutscene controller. Use a separate test save until you have checked that saving, leaving the bridge and reloading work in your game.
+
+## Install
+
+1. Close Rogue Trader.
+2. Drag the downloaded ZIP onto the RT Mod Finder window. For manual installation, extract the BridgeCustomizer folder into the game's Unity Mod Manager mod directory.
+
+   %USERPROFILE%\AppData\LocalLow\Owlcat Games\Warhammer 40000 Rogue Trader\UnityModManager
+
+3. Launch the game, open Bridge Customizer in Unity Mod Manager and choose a theme. Reload a save on the bridge or return to the bridge to apply your selection.
+
+## Credits
+
+The mod code was generated with OpenAI Codex under the player's direction and tested in-game by the player. The scenery, lighting, characters, animations and music come from the installed game.
+
+## Options and limits
+
+Automatic follows the game. The mod keeps its hooks available for later selections. Default selects the original bridge. Dogmatic, Heretical and Iconoclast use the game's Faith, Chaos and Hope scenery. Selections are global across characters. All settings apply on the next bridge load. The prologue, boarding encounters and separate bridge variants have their own area IDs and are outside the override.
+
+Ambient characters are experimental. The mod requests 26 Dogmatic, 13 Heretical or 14 Iconoclast lightweight characters at selected background positions. It skips spawning if the matching native mechanics scene is loaded. It tries to hide mismatched background characters by temporarily suppressing their renderers. Native scripts, sound, collision and late arrivals can remain. Processions, dialogue, extra interactive props and crowd effects from the original mechanics scenes are not recreated. Clipping or overlaps are possible, especially during events.
+
+The mod does not set conviction points, flags or etudes. It gives the added characters a separate temporary state marked to skip serialization and disposes it on area unload. This design has not yet been verified in a running game or through a save round trip. Avoid co-op. The music option substitutes known hub music settings only. Other music and event audio may take priority.
+
+## Revert
+
+Choose Automatic and reload the bridge. To remove the mod, close the game and remove only the BridgeCustomizer folder from UnityModManager. If a loading problem occurs, remove the mod and use the original save.
+
+## Build from source
+
+Run the build script from PowerShell with the path to your Rogue Trader installation.
+
+```powershell
+.\Build.ps1 -GameDir 'D:\SteamLibrary\steamapps\common\Warhammer 40,000 Rogue Trader'
+```
+
+The script uses the Windows .NET Framework compiler and writes to `build\BridgeCustomizer`. If Unity Mod Manager is installed in a different location, pass `-UMM` with the directory containing `UnityModManager.dll`.
