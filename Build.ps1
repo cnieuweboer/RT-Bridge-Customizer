@@ -8,7 +8,7 @@ $refs=Get-ChildItem $managed -Filter '*.dll' | Where-Object { $_.Name -match '^(
 $compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 Push-Location $managed
 try {
-& $compiler /nologo /target:library /optimize+ /nostdlib /noconfig "/out:$Destination\BridgeCustomizer.dll" "/reference:$UMM\UnityModManager.dll" $refs "$PSScriptRoot\Main.cs" "$PSScriptRoot\Crowds.cs" "$PSScriptRoot\Ambient.cs" "$PSScriptRoot\Routines.cs" "$PSScriptRoot\NativePlayback.cs" "$PSScriptRoot\Scripts.cs"
+& $compiler /nologo /target:library /optimize+ /nostdlib /noconfig "/out:$Destination\BridgeCustomizer.dll" "/reference:$UMM\UnityModManager.dll" $refs "$PSScriptRoot\Main.cs" "$PSScriptRoot\Flags.cs" "$PSScriptRoot\Crowds.cs" "$PSScriptRoot\Ambient.cs" "$PSScriptRoot\Routines.cs" "$PSScriptRoot\NativePlayback.cs" "$PSScriptRoot\Scripts.cs"
 if ($LASTEXITCODE) {throw 'Build failed'}
 } finally { Pop-Location }
 Copy-Item "$PSScriptRoot\Info.json" $Destination -Force

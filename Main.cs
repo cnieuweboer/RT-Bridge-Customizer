@@ -17,7 +17,7 @@ using UMM = UnityModManagerNet.UnityModManager;
 namespace BridgeCustomizer {
  public class Settings : UMM.ModSettings {
     public bool OriginalScripts=true;
-    public int Theme = 0;
+    public int Theme = 0, CeilingFlags = 0;
     public bool Lighting = true, Crowd = true, Music = false, Animate = true;
     public override void Save(UMM.ModEntry mod) { Save(this,mod); }
  }
@@ -38,7 +38,7 @@ namespace BridgeCustomizer {
     static readonly string[] Native = {"","","VoidshipBridge_SoulMarkFate_Mechanics","VoidshipBridge_SoulMarkChaos_Mechanics","VoidshipBridge_SoulMarkHope_Mechanics"};
     static readonly FieldInfo Overrides=AccessTools.Field(typeof(BlueprintAreaPart),"m_SceneOverrides");
     static Settings prefs;
-    static int theme;
+    static int theme,flags;
     static bool lighting,crowd,music,animate;
     static string saveError="";
     static UMM.ModEntry entry;
@@ -54,6 +54,7 @@ namespace BridgeCustomizer {
     public static bool Load(UMM.ModEntry mod) {
         entry=mod; prefs=UMM.ModSettings.Load<Settings>(mod) ?? new Settings();
         if(prefs.Theme<0 || prefs.Theme>=Titles.Length) prefs.Theme=0;
+        if(prefs.CeilingFlags<0 || prefs.CeilingFlags>=Flags.Titles.Length)prefs.CeilingFlags=0;
         ApplySelection();
         mod.OnGUI=Draw;
         var h=new Harmony("local.rogue.trader.bridgecustomizer");
@@ -80,12 +81,12 @@ namespace BridgeCustomizer {
         Log("Bridge load: "+Titles[theme]+" lighting="+lighting+" crowd="+crowd+" animations="+animate+" music="+music);
     }
     static void ApplySelection() {
-        theme=prefs.Theme; lighting=prefs.Lighting; crowd=prefs.Crowd;
+        flags=prefs.CeilingFlags; theme=prefs.Theme; lighting=prefs.Lighting; crowd=prefs.Crowd;
         music=prefs.Music; animate=prefs.Animate;
         NativePlayback.Enabled=prefs.OriginalScripts;
     }
     static bool Pending() {
-        return theme!=prefs.Theme || lighting!=prefs.Lighting || crowd!=prefs.Crowd ||
+        return flags!=prefs.CeilingFlags || theme!=prefs.Theme || lighting!=prefs.Lighting || crowd!=prefs.Crowd ||
             music!=prefs.Music || animate!=prefs.Animate || NativePlayback.Enabled!=prefs.OriginalScripts;
     }
     static void Update(UMM.ModEntry mod,float dt) {
@@ -96,22 +97,26 @@ namespace BridgeCustomizer {
     static void Draw(UMM.ModEntry mod) {
         GUILayout.Label("Bridge theme");
         int selected=GUILayout.SelectionGrid(prefs.Theme,Titles,5);
+        GUILayout.Label("Large ceiling flags (experimental) - Automatic follows the bridge theme");
+        int banners=GUILayout.SelectionGrid(prefs.CeilingFlags,Flags.Titles,6);
         bool lights=GUILayout.Toggle(prefs.Lighting,"Match lighting");
         bool extras=GUILayout.Toggle(prefs.Crowd,"Match ambient characters (experimental)");
         bool motion=GUILayout.Toggle(prefs.Animate,"Animate added characters");
         bool scripts=GUILayout.Toggle(prefs.OriginalScripts,"Use original ambient scripts where available (experimental)");
         bool audio=GUILayout.Toggle(prefs.Music,"Match background music");
-        if(selected>=0 && selected<Titles.Length && (selected!=prefs.Theme || lights!=prefs.Lighting ||
+        if(selected>=0 && selected<Titles.Length && banners>=0 && banners<Flags.Titles.Length &&
+           (banners!=prefs.CeilingFlags || selected!=prefs.Theme || lights!=prefs.Lighting ||
            extras!=prefs.Crowd || motion!=prefs.Animate || scripts!=prefs.OriginalScripts || audio!=prefs.Music)) {
-            prefs.Theme=selected; prefs.Lighting=lights; prefs.Crowd=extras;
+            prefs.CeilingFlags=banners; prefs.Theme=selected; prefs.Lighting=lights; prefs.Crowd=extras;
             prefs.Animate=motion; prefs.OriginalScripts=scripts; prefs.Music=audio;
             try {prefs.Save(mod); saveError="";}
             catch(Exception e) {saveError="Unable to save settings. See UMM log.";Log(e.ToString());}
         }
         GUILayout.Label("Changes save automatically. Load a save or re-enter the bridge to apply.");
         if(saveError.Length!=0)GUILayout.Label(saveError);
-        if(Pending())GUILayout.Label("Next bridge load: "+Titles[prefs.Theme]+"    Current: "+Titles[theme]);
+        if(Pending())GUILayout.Label("Next bridge load: "+Titles[prefs.Theme]+" / flags "+Flags.Titles[prefs.CeilingFlags]+"    Current: "+Titles[theme]+" / flags "+Flags.Titles[flags]);
         else if(theme==0)GUILayout.Label("Automatic follows the game.");
+        if(Flags.Status.Length>0)GUILayout.Label(Flags.Status);
         if(theme!=0 && status.Length>0)GUILayout.Label(status);
         if(NativePlayback.Count>0) GUILayout.Label(NativePlayback.Status);
         if(Ambient.Count>0) GUILayout.Label(Ambient.Status);
@@ -152,6 +157,7 @@ namespace BridgeCustomizer {
     }
     static void Clear() {
         status="Waiting for bridge";
+        Flags.Clear();
         NativePlayback.Clear();
         Ambient.Clear();
         foreach(var renderer in hidden) if(renderer!=null) renderer.forceRenderingOff=false;
@@ -160,10 +166,12 @@ namespace BridgeCustomizer {
         if(old!=null) try {old.Dispose();}catch(Exception e){Log(e.ToString());}
     }
     static void Populate() {
-        if(theme==0)return;
+        if(theme==0 && flags==0)return;
         try {
             var game=Game.Instance;
             if(game==null || !IsBridge(game.CurrentlyLoadedArea) || temporary!=null)return;
+            if(flags!=0)Flags.Apply(flags);
+            if(theme==0)return;
             status="Active bridge: "+Titles[theme];
             if(!crowd)return;
             if(theme>=2 && SceneManager.GetSceneByName(Native[theme]).isLoaded) {

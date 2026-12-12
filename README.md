@@ -1,6 +1,16 @@
-# Bridge Customizer 0.4.0
+# Bridge Customizer 0.5.0
 
 Single-player preview for Rogue Trader 1.7.1.1 on Windows with Unity Mod Manager. No game assets are bundled.
+
+## New in 0.5.0
+
+Choose **Large ceiling flags** independently of **Bridge theme**. For example, select **Dogmatic** for the bridge and **Default** for the original Rogue Trader banners. To change only the flags, leave the bridge on **Automatic**.
+
+- **Automatic** follows the loaded bridge. Existing installations use this setting after updating.
+- **Default**, **Dogmatic**, **Heretical** and **Iconoclast** use the corresponding flag layout.
+- **None** hides the flags at all six central positions.
+
+The override leaves wall banners and smaller decorations in place. Default and Iconoclast share the Rogue Trader design with different sizes and placements. The feature is experimental. If the mod cannot find the expected layout or assets, it keeps the original flags and reports the issue in Unity Mod Manager.
 
 ## Updating
 
@@ -39,11 +49,11 @@ Automatic follows the game. The mod keeps its hooks available for later selectio
 
 Ambient characters are experimental. The mod requests 26 Dogmatic, 13 Heretical or 14 Iconoclast lightweight characters at selected background positions. It skips spawning if the matching native mechanics scene is loaded. It tries to hide mismatched background characters by temporarily suppressing their renderers. Native scripts, sound, collision and late arrivals can remain. Processions, dialogue, extra interactive props and crowd effects from the original mechanics scenes are not recreated. Clipping or overlaps are possible, especially during events.
 
-The mod does not set conviction points, flags or etudes. It gives the added characters a separate temporary state marked to skip serialization and disposes it on area unload. This design has not yet been verified in a running game or through a save round trip. Avoid co-op. The music option substitutes known hub music settings only. Other music and event audio may take priority.
+The mod does not set conviction points, flags or etudes. It gives the added characters a separate temporary state marked to skip serialization and disposes it on area unload. Avoid co-op. The music option substitutes known hub music settings only. Other music and event audio may take priority.
 
 ## Revert
 
-Choose Automatic and reload the bridge. To remove the mod, close the game and remove only the BridgeCustomizer folder from UnityModManager. If a loading problem occurs, remove the mod and use the original save.
+Choose Automatic for both selectors and reload the bridge. To remove the mod, close the game and remove only the BridgeCustomizer folder from UnityModManager. If a loading problem occurs, remove the mod and use the original save.
 
 ## Build from source
 
