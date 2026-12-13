@@ -1,8 +1,12 @@
-# Bridge Customizer 0.5.0
+# Bridge Customizer 0.5.2
 
 Single-player preview for Rogue Trader 1.7.1.1 on Windows with Unity Mod Manager. No game assets are bundled.
 
-## New in 0.5.0
+## New in 0.5.2
+
+Selecting the Heretical bridge now restores the full decal group from the original Heretical bridge scene, including Chaos runes, blood, ash and grime. This works with any ceiling flag choice and with ambient characters turned off. Automatic bridge mode leaves the game's decals unchanged.
+
+## Ceiling flags
 
 Choose **Large ceiling flags** independently of **Bridge theme**. For example, select **Dogmatic** for the bridge and **Default** for the original Rogue Trader banners. To change only the flags, leave the bridge on **Automatic**.
 

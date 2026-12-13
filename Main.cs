@@ -155,8 +155,34 @@ namespace BridgeCustomizer {
         if(original!="Hub" && original!="FaithHubSoulmark" && original!="HopeHubSoulmark" && original!="ChaosSoulmark") return original;
         return Game.Instance!=null && IsBridge(Game.Instance.CurrentlyLoadedArea) ? Tracks[theme] : original;
     }
+    // Track only the native group we activated. Leave an already active group alone.
+    static GameObject restoredDecals;
+    static void ClearDecals() {
+        var root=restoredDecals;
+        restoredDecals=null;
+        if(root!=null)root.SetActive(false);
+    }
+    static void RestoreDecals() {
+        if(restoredDecals!=null)return;
+        try {
+            var scene=SceneManager.GetSceneByName("VoidshipBridge_Chaos_StaticForArt");
+            if(!scene.isLoaded)return;
+            foreach(var root in scene.GetRootGameObjects()) {
+                if(root.name!="DECALS" || root.activeSelf)continue;
+                // This scene's DECALS hierarchy contains only transform groups and decal meshes.
+                // Keep the game's individual renderer and child activation states.
+                var meshes=root.GetComponentsInChildren<MeshRenderer>(true);
+                if(!Array.Exists(meshes,r=>r.name.StartsWith("chaos_sign_decal_",StringComparison.Ordinal)))continue;
+                restoredDecals=root;
+                root.SetActive(true);
+                Log("Enabled Heretical bridge decal group ("+meshes.Length+" meshes)");
+                return;
+            }
+        } catch(Exception e) {ClearDecals();Log("Could not restore Heretical decals: "+e);}
+    }
     static void Clear() {
         status="Waiting for bridge";
+        ClearDecals();
         Flags.Clear();
         NativePlayback.Clear();
         Ambient.Clear();
@@ -171,6 +197,7 @@ namespace BridgeCustomizer {
             var game=Game.Instance;
             if(game==null || !IsBridge(game.CurrentlyLoadedArea) || temporary!=null)return;
             if(flags!=0)Flags.Apply(flags);
+            if(theme==3)RestoreDecals();
             if(theme==0)return;
             status="Active bridge: "+Titles[theme];
             if(!crowd)return;
