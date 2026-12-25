@@ -24,9 +24,9 @@ namespace BridgeCustomizer {
     static int fallback;
     internal static int Count {get{return players.Count+queue.Count+fallback;}}
     internal static string Status {get{return "Original scripts launched: "+players.Count+" / "+Count+"    Fallbacks: "+fallback;}}
-    internal static void Add(AbstractUnitEntity actor,string key,SceneEntitiesState owner) {
+    internal static void Add(AbstractUnitEntity actor,string key,SceneEntitiesState owner,bool palace=false) {
         string id;
-        if(!Enabled || !Scripts.Ids.TryGetValue(key,out id)) {
+        if((!palace && !Enabled) || !Scripts.Ids.TryGetValue(key,out id)) {
             Ambient.Add(actor,key);
             return;
         }

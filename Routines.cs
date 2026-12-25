@@ -26,6 +26,7 @@ namespace BridgeCustomizer {
    {"c1b054", new Motion[][] { // Chaos_NPC_Crew_Autogen (2)
      new Motion[] { new Motion("3d53ec33289dd67479615c1ba9de6f2d", 0.1f, 0.2f, 0.0f), new Motion("ccc1be8bf3bfeb84da12d87d8086958b", 0.1f, 0.1f, 0.0f) },
    }},
+   {"84f392", new Motion[][] {new Motion[] { new Motion("aaa7f10b7de3c1e4fa1b6ee78b2a4ef1", 0.1f, 0.1f, 0.0f) }}},
    {"5c6ffc", new Motion[][] { // Chaos_NPC_Slave 1
      new Motion[] { new Motion("aaa7f10b7de3c1e4fa1b6ee78b2a4ef1", 0.1f, 0.1f, 0.0f) },
    }},

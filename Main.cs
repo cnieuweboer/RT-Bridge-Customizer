@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using Kingmaker;
+using Kingmaker.DLC;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.View.Spawners;
 using Kingmaker.Blueprints;
@@ -17,7 +18,7 @@ using UMM = UnityModManagerNet.UnityModManager;
 namespace BridgeCustomizer {
  public class Settings : UMM.ModSettings {
     public bool OriginalScripts=true;
-    public int Theme = 0, CeilingFlags = 0;
+    public int Theme = 0, CeilingFlags = 0, PalaceTheme = 0, Throne = 0;
     public bool Lighting = true, Crowd = true, Music = false, Animate = true;
     public override void Save(UMM.ModEntry mod) { Save(this,mod); }
  }
@@ -33,12 +34,15 @@ namespace BridgeCustomizer {
  public static class Main {
     const string Bridge = "255859109cec4a042ade1613d80b25a4";
     static readonly string[] Titles = {"Automatic","Default","Dogmatic","Heretical","Iconoclast"};
+    static readonly string[] Thrones = {"Automatic","Original","Voidfarer"};
     static readonly string[] Keys = {"","","Faith","Chaos","Hope"};
     static readonly string[] Tracks = {"","Hub","FaithHubSoulmark","ChaosSoulmark","HopeHubSoulmark"};
     static readonly string[] Native = {"","","VoidshipBridge_SoulMarkFate_Mechanics","VoidshipBridge_SoulMarkChaos_Mechanics","VoidshipBridge_SoulMarkHope_Mechanics"};
     static readonly FieldInfo Overrides=AccessTools.Field(typeof(BlueprintAreaPart),"m_SceneOverrides");
     static Settings prefs;
-    static int theme,flags;
+    static int theme,flags,throne;
+    static bool regularBridge;
+    static string throneStatus="";
     static bool lighting,crowd,music,animate;
     static string saveError="";
     static UMM.ModEntry entry;
@@ -46,7 +50,7 @@ namespace BridgeCustomizer {
     static IDisposable subscription;
     sealed class BridgeEvents : IAreaHandler {
         public void OnAreaBeginUnloading() { Clear(); }
-        public void OnAreaDidLoad() { Populate(); }
+        public void OnAreaDidLoad() { Palace.Apply(prefs.PalaceTheme); Populate(); }
     }
     static readonly List<Renderer> hidden=new List<Renderer>();
     static string status="Waiting for bridge";
@@ -55,6 +59,8 @@ namespace BridgeCustomizer {
         entry=mod; prefs=UMM.ModSettings.Load<Settings>(mod) ?? new Settings();
         if(prefs.Theme<0 || prefs.Theme>=Titles.Length) prefs.Theme=0;
         if(prefs.CeilingFlags<0 || prefs.CeilingFlags>=Flags.Titles.Length)prefs.CeilingFlags=0;
+        if(prefs.Throne<0 || prefs.Throne>=Thrones.Length)prefs.Throne=0;
+        if(prefs.PalaceTheme<0 || prefs.PalaceTheme>=Titles.Length)prefs.PalaceTheme=0;
         ApplySelection();
         mod.OnGUI=Draw;
         var h=new Harmony("local.rogue.trader.bridgecustomizer");
@@ -66,6 +72,7 @@ namespace BridgeCustomizer {
                 typeof(BlueprintArea),typeof(BlueprintAreaEnterPoint),typeof(AutoSaveMode),typeof(SaveInfo),typeof(Action)});
             if(load==null) throw new MissingMethodException("Game.LoadArea");
             h.Patch(load,prefix:Patch("BeforeLoad"));
+            h.Patch(AccessTools.Method(typeof(DlcVisualSwitch),"Start"),postfix:Patch("SelectThrone"));
             h.Patch(AccessTools.Method(AccessTools.TypeByName("Kingmaker.Visual.Sound.MusicStateHandler"),"HandleUpdateArea"),transpiler:Patch("MusicIL"));
             subscription=EventBus.Subscribe((object)new BridgeEvents());
             mod.OnUpdate=Update;
@@ -76,21 +83,46 @@ namespace BridgeCustomizer {
     // The full area load is shared by save loads and ordinary travel.
     // Keep the previous values until the destination bridge starts loading.
     static void BeforeLoad(BlueprintArea __0) {
-        if(!IsBridge(__0))return;
+        regularBridge=IsBridge(__0);
+        throneStatus="";
+        if(!regularBridge)return;
         ApplySelection();
-        Log("Bridge load: "+Titles[theme]+" lighting="+lighting+" crowd="+crowd+" animations="+animate+" music="+music);
+        Log("Bridge load: "+Titles[theme]+" throne="+Thrones[throne]+" lighting="+lighting+" crowd="+crowd+" animations="+animate+" music="+music);
+    }
+    // Start has already checked the pack. Keep Owlcat's choice for Voidfarer
+    // and only reverse the native model switch when Original is requested.
+    static void SelectThrone(DlcVisualSwitch __instance, GameObject ___m_defaultVisual, GameObject ___m_dlcVisual) {
+        if(!regularBridge || throne==0)return;
+        try {
+            var pivot=__instance.transform;
+            if(!string.Equals(__instance.gameObject.scene.name,"VoidshipBridge_Default_Mechanics",StringComparison.OrdinalIgnoreCase) ||
+               pivot.name!="Pivot" || pivot.parent==null || pivot.parent.name!="CaprtainThrone")return;
+            var original=___m_defaultVisual;
+            var pack=___m_dlcVisual;
+            if(original==null || pack==null || original.transform.parent!=pivot || pack.transform.parent!=pivot ||
+               original.name!="imperial_voidship_capitan_armchair_01" || pack.name!="imperial_voidship_capitan_armchair_03")return;
+            if(throne==1 && pack.activeSelf) {
+                original.SetActive(true);
+                pack.SetActive(false);
+            }
+            if(throne==2 && !pack.activeSelf)
+                throneStatus="Voidfarer Pack inactive. Using the original throne.";
+            Log("Bridge throne: "+(pack.activeSelf?"Voidfarer":"Original"));
+        } catch(Exception e) {Log("Could not select bridge throne: "+e);}
     }
     static void ApplySelection() {
+        throne=prefs.Throne;
         flags=prefs.CeilingFlags; theme=prefs.Theme; lighting=prefs.Lighting; crowd=prefs.Crowd;
         music=prefs.Music; animate=prefs.Animate;
         NativePlayback.Enabled=prefs.OriginalScripts;
     }
     static bool Pending() {
-        return flags!=prefs.CeilingFlags || theme!=prefs.Theme || lighting!=prefs.Lighting || crowd!=prefs.Crowd ||
+        return throne!=prefs.Throne || flags!=prefs.CeilingFlags || theme!=prefs.Theme || lighting!=prefs.Lighting || crowd!=prefs.Crowd ||
             music!=prefs.Music || animate!=prefs.Animate || NativePlayback.Enabled!=prefs.OriginalScripts;
     }
     static void Update(UMM.ModEntry mod,float dt) {
-        if(theme<2 || !crowd || !animate)return;
+        Palace.Update(dt);
+        if(!Palace.HasPrisoners && (theme<2 || !crowd || !animate))return;
         NativePlayback.Update(dt);
         Ambient.Update(mod,dt);
     }
@@ -99,23 +131,32 @@ namespace BridgeCustomizer {
         int selected=GUILayout.SelectionGrid(prefs.Theme,Titles,5);
         GUILayout.Label("Large ceiling flags (experimental) - Automatic follows the bridge theme");
         int banners=GUILayout.SelectionGrid(prefs.CeilingFlags,Flags.Titles,6);
+        GUILayout.Label("Throne appearance (Voidfarer requires the active Voidfarer Pack)");
+        int seat=GUILayout.SelectionGrid(prefs.Throne,Thrones,3);
         bool lights=GUILayout.Toggle(prefs.Lighting,"Match lighting");
         bool extras=GUILayout.Toggle(prefs.Crowd,"Match ambient characters (experimental)");
         bool motion=GUILayout.Toggle(prefs.Animate,"Animate added characters");
         bool scripts=GUILayout.Toggle(prefs.OriginalScripts,"Use original ambient scripts where available (experimental)");
         bool audio=GUILayout.Toggle(prefs.Music,"Match background music");
-        if(selected>=0 && selected<Titles.Length && banners>=0 && banners<Flags.Titles.Length &&
-           (banners!=prefs.CeilingFlags || selected!=prefs.Theme || lights!=prefs.Lighting ||
+        GUILayout.Space(10);
+        GUILayout.Label("Dargonus palace theme (experimental) - interior and exterior");
+        int palace=GUILayout.SelectionGrid(prefs.PalaceTheme,Titles,5);
+        if(palace>=0 && palace<Titles.Length && selected>=0 && selected<Titles.Length && banners>=0 && banners<Flags.Titles.Length &&
+           seat>=0 && seat<Thrones.Length &&
+           (seat!=prefs.Throne || palace!=prefs.PalaceTheme || banners!=prefs.CeilingFlags || selected!=prefs.Theme || lights!=prefs.Lighting ||
            extras!=prefs.Crowd || motion!=prefs.Animate || scripts!=prefs.OriginalScripts || audio!=prefs.Music)) {
-            prefs.CeilingFlags=banners; prefs.Theme=selected; prefs.Lighting=lights; prefs.Crowd=extras;
+            prefs.Throne=seat; prefs.PalaceTheme=palace; prefs.CeilingFlags=banners; prefs.Theme=selected; prefs.Lighting=lights; prefs.Crowd=extras;
             prefs.Animate=motion; prefs.OriginalScripts=scripts; prefs.Music=audio;
             try {prefs.Save(mod); saveError="";}
             catch(Exception e) {saveError="Unable to save settings. See UMM log.";Log(e.ToString());}
         }
-        GUILayout.Label("Changes save automatically. Load a save or re-enter the bridge to apply.");
+        GUILayout.Label("Changes save automatically. Reload a save or re-enter the relevant area to apply.");
+        if(Palace.Status.Length>0)GUILayout.Label(Palace.Status);
         if(saveError.Length!=0)GUILayout.Label(saveError);
-        if(Pending())GUILayout.Label("Next bridge load: "+Titles[prefs.Theme]+" / flags "+Flags.Titles[prefs.CeilingFlags]+"    Current: "+Titles[theme]+" / flags "+Flags.Titles[flags]);
+        if(Pending())GUILayout.Label("Next bridge load: "+Titles[prefs.Theme]+" / flags "+Flags.Titles[prefs.CeilingFlags]+" / throne "+Thrones[prefs.Throne]+
+            "\nCurrent settings: "+Titles[theme]+" / flags "+Flags.Titles[flags]+" / throne "+Thrones[throne]);
         else if(theme==0)GUILayout.Label("Automatic follows the game.");
+        if(throneStatus.Length>0)GUILayout.Label(throneStatus);
         if(Flags.Status.Length>0)GUILayout.Label(Flags.Status);
         if(theme!=0 && status.Length>0)GUILayout.Label(status);
         if(NativePlayback.Count>0) GUILayout.Label(NativePlayback.Status);
@@ -182,6 +223,7 @@ namespace BridgeCustomizer {
     }
     static void Clear() {
         status="Waiting for bridge";
+        Palace.Clear();
         ClearDecals();
         Flags.Clear();
         NativePlayback.Clear();

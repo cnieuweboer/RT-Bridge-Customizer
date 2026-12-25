@@ -1,8 +1,28 @@
-# Bridge Customizer 0.5.2
+# Bridge Customizer 0.7.0
 
-Single-player preview for Rogue Trader 1.7.1.1 on Windows with Unity Mod Manager. No game assets are bundled.
+Single-player preview for Rogue Trader 1.7.2.2549 on Windows with Unity Mod Manager. No game assets are bundled.
 
-## New in 0.5.2
+## Throne appearance
+
+Choose the throne independently of the bridge theme and ceiling flags. The selection saves automatically and applies when you reload a save or return to the regular bridge.
+
+- **Automatic** leaves the choice to the game. This is the default for new and existing installations.
+- **Original** uses the base game throne even with the Voidfarer Pack active.
+- **Voidfarer** uses the pack's throne when the pack is active. Otherwise the original throne remains in place.
+
+The two models share the game's rotating pivot and interaction controls. The setting does not change DLC activation or story progress.
+
+## Dargonus palace (experimental in 0.6.2)
+
+The Dogmatic exterior override now keeps the six affected flagpoles rigid and applies wind animation to their banners.
+
+One independent setting controls the peaceful palace interior and exterior. Select Automatic to follow the game, Default for the plain palace, or Dogmatic, Heretical or Iconoclast to preview that style even before Act 4. Reload a save or enter the area again. The siege and coronation ceremony are excluded.
+
+The palace override includes lights, candles, particle effects and animated props from the installed game. The Heretical interior also adds three temporary prisoners in two cages. They use the original fear routines and fall back to animation playback if a routine cannot start. These actors are independent of the bridge crowd settings. The mod skips replacement when the matching palace is already present.
+
+The override leaves dialogue, music, collision and navigation alone. Lighting and animated effects may differ from a naturally unlocked palace. Characters may walk through decorative objects or encounter invisible obstacles.
+
+## Heretical bridge
 
 Selecting the Heretical bridge now restores the full decal group from the original Heretical bridge scene, including Chaos runes, blood, ash and grime. This works with any ceiling flag choice and with ambient characters turned off. Automatic bridge mode leaves the game's decals unchanged.
 
@@ -49,7 +69,7 @@ The mod code was generated with OpenAI Codex under the player's direction and te
 
 ## Options and limits
 
-Automatic follows the game. The mod keeps its hooks available for later selections. Default selects the original bridge. Dogmatic, Heretical and Iconoclast use the game's Faith, Chaos and Hope scenery. Selections are global across characters. All settings apply on the next bridge load. The prologue, boarding encounters and separate bridge variants have their own area IDs and are outside the override.
+Automatic follows the game. The mod keeps its hooks available for later selections. Default selects the original bridge. Dogmatic, Heretical and Iconoclast use the game's Faith, Chaos and Hope scenery. Selections are global across characters. Bridge settings apply on the next bridge load. The prologue, boarding encounters and separate bridge variants have their own area IDs and are outside the override.
 
 Ambient characters are experimental. The mod requests 26 Dogmatic, 13 Heretical or 14 Iconoclast lightweight characters at selected background positions. It skips spawning if the matching native mechanics scene is loaded. It tries to hide mismatched background characters by temporarily suppressing their renderers. Native scripts, sound, collision and late arrivals can remain. Processions, dialogue, extra interactive props and crowd effects from the original mechanics scenes are not recreated. Clipping or overlaps are possible, especially during events.
 
@@ -57,7 +77,7 @@ The mod does not set conviction points, flags or etudes. It gives the added char
 
 ## Revert
 
-Choose Automatic for both selectors and reload the bridge. To remove the mod, close the game and remove only the BridgeCustomizer folder from UnityModManager. If a loading problem occurs, remove the mod and use the original save.
+Choose Automatic for all four selectors and reload the area. To remove the mod, close the game and remove only the BridgeCustomizer folder from UnityModManager. If a loading problem occurs, remove the mod and use the original save.
 
 ## Build from source
 

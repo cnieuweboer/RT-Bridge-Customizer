@@ -8,6 +8,7 @@ namespace BridgeCustomizer {
    {"5365d0","5365d082bb4a4799bdb53e90cebea327"}, // Back_NPC_Map (9)
    {"6472ae","6472ae5506e843789dceb6ab0c0fd83f"}, // Chaos_NPC_Cultist_Whisper (2)
    {"c1b054","c1b054d651364c6b93d880113bb4918b"}, // Chaos_NPC_Crew_Autogen (2)
+   {"84f392","84f392d37c624ff58afb57c09056fad9"}, // Dargonus Royal (46)
    {"5c6ffc","5c6ffca0811b4902a55668db7d2c9b5c"}, // Chaos_NPC_Slave 1
    {"65342b","65342b85a2c64e89a97355859145cb58"}, // Chaos_NPC_Slave 3
    {"2fb071","2fb071b5a9544a4993e3fd09756a5231"}, // Chaos_NPC_Slave 4
