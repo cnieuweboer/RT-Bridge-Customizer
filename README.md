@@ -1,6 +1,10 @@
-# Bridge Customizer 0.8.0
+# Bridge Customizer 0.8.1
 
 Single-player preview for Rogue Trader 1.7.2.2549 on Windows with Unity Mod Manager. No game assets are bundled.
+
+## What's new in 0.8.1
+
+With **Match ambient characters** enabled, replacing the bridge crowd now also hides NPC outlines and equipment attached after loading. This addresses reports of floating books, grenades and censers. The change passed offline checks and still needs confirmation on a naturally unlocked Dogmatic bridge.
 
 ## Captain's quarters theme (experimental)
 
@@ -79,7 +83,7 @@ The mod code was generated with OpenAI Codex under the player's direction and te
 
 Automatic follows the game. The mod keeps its hooks available for later selections. Default selects the original bridge. Dogmatic, Heretical and Iconoclast use the game's Faith, Chaos and Hope scenery. Selections are global across characters. Bridge settings apply on the next bridge load. The prologue, boarding encounters and separate bridge variants have their own area IDs and are outside the override.
 
-Ambient characters are experimental. The mod requests 26 Dogmatic, 13 Heretical or 14 Iconoclast lightweight characters at selected background positions. It skips spawning if the matching native mechanics scene is loaded. It tries to hide mismatched background characters by temporarily suppressing their renderers. Native scripts, sound, collision and late arrivals can remain. Processions, dialogue, extra interactive props and crowd effects from the original mechanics scenes are not recreated. Clipping or overlaps are possible, especially during events.
+Ambient characters are experimental. The mod requests 26 Dogmatic, 13 Heretical or 14 Iconoclast lightweight characters at selected background positions. It skips spawning if the matching native mechanics scene is loaded. When replacing a native crowd, the mod hides its background characters, including their outlines and equipment attached after loading. Native scripts, sound and collision can remain. Processions, dialogue, extra interactive props and crowd effects from the original mechanics scenes are not recreated. Clipping or overlaps are possible, especially during events.
 
 The mod does not set conviction points, flags or etudes. It gives the added characters a separate temporary state marked to skip serialization and disposes it on area unload. Avoid co-op. The music option substitutes known hub music settings only. Other music and event audio may take priority.
 

@@ -6,7 +6,6 @@ using HarmonyLib;
 using Kingmaker;
 using Kingmaker.DLC;
 using Kingmaker.PubSubSystem.Core;
-using Kingmaker.View.Spawners;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Area;
 using Kingmaker.EntitySystem;
@@ -52,7 +51,6 @@ namespace BridgeCustomizer {
         public void OnAreaBeginUnloading() { Clear(); }
         public void OnAreaDidLoad() { Palace.Apply(prefs.PalaceTheme,cabin); Populate(); }
     }
-    static readonly List<Renderer> hidden=new List<Renderer>();
     static string status="Waiting for bridge";
     internal static void Log(string text) {entry.Logger.Log(text);}
     public static bool Load(UMM.ModEntry mod) {
@@ -123,6 +121,7 @@ namespace BridgeCustomizer {
     }
     static void Update(UMM.ModEntry mod,float dt) {
         Palace.Update(dt);
+        NativeCrowd.Update(dt);
         if(!Palace.HasPrisoners && (theme<2 || !crowd || !animate))return;
         NativePlayback.Update(dt);
         Ambient.Update(mod,dt);
@@ -231,8 +230,7 @@ namespace BridgeCustomizer {
         Flags.Clear();
         NativePlayback.Clear();
         Ambient.Clear();
-        foreach(var renderer in hidden) if(renderer!=null) renderer.forceRenderingOff=false;
-        hidden.Clear();
+        NativeCrowd.Clear();
         var old=temporary; temporary=null;
         if(old!=null) try {old.Dispose();}catch(Exception e){Log(e.ToString());}
     }
@@ -256,19 +254,9 @@ namespace BridgeCustomizer {
             for(int i=2;i<Native.Length;i++) {
                 var native=SceneManager.GetSceneByName(Native[i]);
                 if(i==theme || !native.isLoaded)continue;
-                foreach(var root in native.GetRootGameObjects())
-                foreach(var spawn in root.GetComponentsInChildren<UnitSpawner>(false)) {
-                    string n=spawn.name;
-                    if(!(n.StartsWith("Back_NPC_") || n.StartsWith("Chaos_NPC_") || n.StartsWith("Hope_CrewMemberNavy")))continue;
-                    if(spawn.Data==null || !spawn.HasSpawned)continue;
-                    var actor=spawn.SpawnedUnit;
-                    if(actor==null || actor.View==null)continue;
-                    foreach(var renderer in actor.View.GetComponentsInChildren<Renderer>(true)) {
-                        if(renderer.forceRenderingOff)continue;
-                        hidden.Add(renderer); renderer.forceRenderingOff=true;
-                    }
-                }
+                NativeCrowd.Track(native);
             }
+            NativeCrowd.Update(0);
             if(theme==1)return;
 
             var spots=theme==2?Crowds.fate:theme==3?Crowds.chaos:Crowds.hope;
