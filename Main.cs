@@ -39,6 +39,7 @@ namespace BridgeCustomizer {
     internal static readonly string[] Native = {"","","VoidshipBridge_SoulMarkFate_Mechanics","VoidshipBridge_SoulMarkChaos_Mechanics","VoidshipBridge_SoulMarkHope_Mechanics"};
     static readonly FieldInfo Overrides=AccessTools.Field(typeof(BlueprintAreaPart),"m_SceneOverrides");
     static Settings prefs;
+    static readonly NativePlayback bridgePlayback=new NativePlayback("Bridge");
     static int theme,flags,throne,cabin;
     static bool regularBridge;
     static string throneStatus="";
@@ -114,17 +115,15 @@ namespace BridgeCustomizer {
         cabin=prefs.CabinTheme; throne=prefs.Throne;
         flags=prefs.CeilingFlags; theme=prefs.Theme; lighting=prefs.Lighting; crowd=prefs.Crowd;
         music=prefs.Music; animate=prefs.Animate;
-        NativePlayback.Enabled=prefs.OriginalScripts;
+        bridgePlayback.Enabled=prefs.OriginalScripts;
     }
     static bool Pending() {
         return cabin!=prefs.CabinTheme || throne!=prefs.Throne || flags!=prefs.CeilingFlags || theme!=prefs.Theme || lighting!=prefs.Lighting || crowd!=prefs.Crowd ||
-            music!=prefs.Music || animate!=prefs.Animate || NativePlayback.Enabled!=prefs.OriginalScripts;
+            music!=prefs.Music || animate!=prefs.Animate || bridgePlayback.Enabled!=prefs.OriginalScripts;
     }
     static void Update(UMM.ModEntry mod,float dt) {
         Palace.Update(dt);
-        if(!Palace.HasPrisoners && (theme<2 || !crowd || !animate))return;
-        NativePlayback.Update(dt);
-        Ambient.Update(mod,dt);
+        if(theme>=2 && crowd && animate)bridgePlayback.Update(dt);
     }
     static void Draw(UMM.ModEntry mod) {
         GUILayout.Label("Bridge theme");
@@ -154,6 +153,7 @@ namespace BridgeCustomizer {
         }
         GUILayout.Label("Changes save automatically. Reload a save or re-enter the relevant area to apply.");
         if(Palace.Status.Length>0)GUILayout.Label(Palace.Status);
+        if(Palace.PrisonerStatus.Length>0)GUILayout.Label(Palace.PrisonerStatus);
         if(saveError.Length!=0)GUILayout.Label(saveError);
         if(Pending())GUILayout.Label("Next bridge load: "+Titles[prefs.Theme]+" / quarters "+Titles[prefs.CabinTheme]+" / flags "+Flags.Titles[prefs.CeilingFlags]+" / throne "+Thrones[prefs.Throne]+
             "\nCurrent settings: "+Titles[theme]+" / quarters "+Titles[cabin]+" / flags "+Flags.Titles[flags]+" / throne "+Thrones[throne]);
@@ -161,8 +161,8 @@ namespace BridgeCustomizer {
         if(throneStatus.Length>0)GUILayout.Label(throneStatus);
         if(Flags.Status.Length>0)GUILayout.Label(Flags.Status);
         if(theme!=0 && status.Length>0)GUILayout.Label(status);
-        if(NativePlayback.Count>0) GUILayout.Label(NativePlayback.Status);
-        if(Ambient.Count>0) GUILayout.Label(Ambient.Status);
+        if(bridgePlayback.Count>0) GUILayout.Label(bridgePlayback.Status);
+        if(bridgePlayback.Clips.Count>0) GUILayout.Label(bridgePlayback.Clips.Status);
     }
     internal static bool IsBridge(BlueprintAreaPart area) {return area!=null && area.AssetGuid==Bridge;}
     static void Art(BlueprintAreaPart __instance,ref SceneReference __result) { Pick(__instance,false,ref __result); }
@@ -228,8 +228,7 @@ namespace BridgeCustomizer {
         Palace.Clear();
         ClearDecals();
         Flags.Clear();
-        NativePlayback.Clear();
-        Ambient.Clear();
+        bridgePlayback.Clear();
         NativeCrowd.Clear();
         var old=temporary; temporary=null;
         if(old!=null) try {old.Dispose();}catch(Exception e){Log(e.ToString());}
@@ -269,7 +268,7 @@ namespace BridgeCustomizer {
                 var unit=game.EntitySpawner.SpawnLightweightUnit(bp,spot.Point,Quaternion.Euler(0,spot.Yaw,0),temporary,null);
                 if(unit!=null) {
                     count++;
-                    if(animate) NativePlayback.Add(unit,spot.Routine,temporary);
+                    if(animate) bridgePlayback.Add(unit,spot.Routine,temporary);
                 }
                 } catch(Exception error) {Log("Skipped "+spot.Id+"  "+error.Message);}
             }

@@ -70,7 +70,8 @@ namespace BridgeCustomizer {
                 // All 121 wick targets belong to the quarters.
                 if(n=="CandleComposite00 (1)")Hide(root);
             } else if(style==3) {
-                if(n=="Base_Chaos_Decorations_Cabin" || n=="Hard_Chaos_Decorations_Cabin")HideCabinProps(root);
+                if(n=="Spawners")NativeCrowd.TrackCaptives(root,true);
+                else if(n=="Base_Chaos_Decorations_Cabin" || n=="Hard_Chaos_Decorations_Cabin")HideCabinProps(root);
             } else if(style==4 && (n=="HopePalaceIndoorElements" ||
                 n.StartsWith("Carpet_group_",StringComparison.Ordinal) ||
                 n.StartsWith("reactivity_hope_plate_decal",StringComparison.Ordinal)))HideCabinProps(root);
@@ -111,6 +112,7 @@ namespace BridgeCustomizer {
             for(int i=2;i<=4;i++)if(i!=choice && (mask & (1<<i))!=0)
                 HideCabin(SceneManager.GetSceneByName(Main.Native[i]),i);
             if(group!=null)group.SetActive(true);
+            if(choice==3 && !native)SpawnPrisoners(art.name);
             Main.Log(Status+" hidden="+hidden.Count+" replaced obstacles="+hiddenCuts.Count);
         } catch(Exception e) {
             Clear();

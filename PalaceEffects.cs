@@ -5,7 +5,6 @@ using System.IO;
 using Kingmaker;
 using Kingmaker.Blueprints;
 using Kingmaker.EntitySystem;
-using Kingmaker.View.Spawners;
 using Kingmaker.Visual.VFXGraph;
 using Owlcat.Runtime.Visual.Lighting;
 using UnityEngine;
@@ -15,45 +14,47 @@ namespace BridgeCustomizer {
  internal static partial class Palace {
     static readonly List<Light> hiddenLights=new List<Light>();
     static SceneEntitiesState prisoners;
-    internal static bool HasPrisoners {get{return prisoners!=null;}}
+    static readonly NativePlayback captivePlayback=new NativePlayback("Prisoner");
+    internal static string PrisonerStatus {get {
+        if(prisoners==null)return "";
+        return captivePlayback.Status+(captivePlayback.Clips.Count>0?"\n"+captivePlayback.Clips.Status:"");
+    }}
     static void ClearExtras() {
         foreach(var light in hiddenLights)if(light!=null)light.enabled=true;
         hiddenLights.Clear();
+        NativeCrowd.ClearCaptives();
         if(prisoners==null)return;
-        // Bridge and palace actors never occupy the same area. Stop tracks first.
-        NativePlayback.Clear();
-        Ambient.Clear();
+        // Stop only this decoration's players before disposing their actors.
+        captivePlayback.Clear();
         var state=prisoners;
         prisoners=null;
         try {state.Dispose();}catch(Exception e){Main.Log(e.ToString());}
     }
-    static void HidePrisoners(GameObject root) {
-        foreach(var spawn in root.GetComponentsInChildren<UnitSpawner>(false)){
-            if(spawn.transform.parent==null || spawn.transform.parent.name!="ChaosNPC")continue;
-            if(spawn.name!="Royal (46)" && spawn.name!="Royal (47)" && spawn.name!="Royal (48)")continue;
-            if(spawn.Data==null || !spawn.HasSpawned)continue;
-            var actor=spawn.SpawnedUnit;
-            if(actor!=null && actor.View!=null)Hide(actor.View.gameObject);
-        }
-    }
-    static readonly Spot[] Captives={
+    static readonly Spot[] PalaceCaptives={
         new Spot("40ecb27873b6491980857e04479b7d67",-76.326f,54.273f,167.292f,33.386f,"84f392"),
         new Spot("490df80776ee4fa28b9dbca7e31cf9e1",-77.636f,54.318f,167.468f,3.99f,"5c6ffc"),
         new Spot("40ecb27873b6491980857e04479b7d67",-67.33f,55.483f,161.68f,-51.77f,"5c6ffc")
     };
+    // BackGroundNPC in VoidshipBridge_SoulMarkChaos_Mechanics. The original
+    // cutscenes are Crying_Spawned and Fear_OnSpawned, targeting SpawnedUnit.
+    static readonly Spot[] CabinCaptives={
+        new Spot("c972a9b4605d4c6baf7ec11bec2997a8",110.420986f,0.209076f,-26.650210f,106.09727f,"2fb071"),
+        new Spot("50fe36cd26624fbc95f0d741895a60d9",120.430977f,0.209076f,-23.310176f,221.30457f,"5c6ffc"),
+        new Spot("c972a9b4605d4c6baf7ec11bec2997a8",140.290873f,0.209076f,7.809893f,211.77593f,"5c6ffc")
+    };
     static void SpawnPrisoners(string scene) {
         prisoners=new SceneEntitiesState(scene){SkipSerialize=true};
         int count=0;
-        foreach(var spot in Captives) {
+        foreach(var spot in inCabin?CabinCaptives:PalaceCaptives) {
             try {
                 var bp=ResourcesLibrary.TryGetBlueprint<BlueprintUnit>(spot.Id);
-                if(bp==null)continue;
+                if(bp==null)throw new InvalidOperationException("Missing prisoner "+spot.Id);
                 var actor=Game.Instance.EntitySpawner.SpawnLightweightUnit(bp,spot.Point,
                     Quaternion.Euler(0,spot.Yaw,0),prisoners,null);
                 if(actor==null)continue;
-                NativePlayback.Add(actor,spot.Routine,prisoners,true);
+                captivePlayback.Add(actor,spot.Routine,prisoners);
                 count++;
-            } catch(Exception e){Main.Log("Palace prisoner: "+e);}
+            } catch(Exception e){Main.Log("Prisoner "+spot.Id+": "+e);}
         }
         Status+="  Prisoners: "+count+"/3";
     }

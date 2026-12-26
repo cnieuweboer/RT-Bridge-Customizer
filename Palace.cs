@@ -67,6 +67,7 @@ namespace BridgeCustomizer {
     // Etudes may stream the original decorations in or out after the main area loads.
     internal static void Update(float dt) {
         if(choice==0)return;
+        if(prisoners!=null)captivePlayback.Update(dt);
         timer-=dt;
         if(timer>0)return;
         timer=1;
@@ -116,7 +117,7 @@ namespace BridgeCustomizer {
             for(int i=2;i<=4;i++)if((mask&(1<<i))!=0) {
                 foreach(var root in Decoration(i).GetRootGameObjects())
                     if(ArtRoots.Contains(root.name) || root.name=="CandleComposite00")Hide(root);
-                    else if(inside && i==3 && choice!=3 && root.name=="Spawners")HidePrisoners(root);
+                    else if(inside && i==3 && choice!=3 && root.name=="Spawners")NativeCrowd.TrackCaptives(root,false);
             }
             if(inside && mechanics.isLoaded) {
                 foreach(var root in mechanics.GetRootGameObjects())

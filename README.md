@@ -1,10 +1,10 @@
-# Bridge Customizer 0.8.2
+# Bridge Customizer 0.8.3
 
 Single-player preview for Rogue Trader 1.7.2.2549 on Windows with Unity Mod Manager. No game assets are bundled.
 
-## What's new in 0.8.2
+## What's new in 0.8.3
 
-With **Match ambient characters** enabled, the mod hides native background NPCs once when replacing the bridge crowd. It now responds to spawn, appearance and equipment changes for individual NPCs instead of scanning the crowd four times a second. It restores hidden components when a view detaches or the area unloads. This addresses reports of floating books, grenades and censers. The change passed offline checks and still needs confirmation on a naturally unlocked Dogmatic bridge.
+The captain's quarters theme now controls all three Heretical captives independently of the bridge crowd. Hiding them or the three Dargonus palace prisoners also suppresses outlines and equipment attached after loading. Both locations use the same event-driven visibility handling as the bridge.
 
 ## Captain's quarters theme (experimental)
 
@@ -12,7 +12,9 @@ The selector below **Bridge theme** changes the private quarters independently. 
 
 Reload a save or return to the bridge from another area after changing the setting. Walking between the bridge and the quarters within the same area may not reload it.
 
-The override includes the original decorations' surface meshes and pathfinding obstacles. It leaves doors, dialogue, worship, NPCs and story triggers under game control. Existing interactions may remain available even if their decoration is hidden. Use a separate test save and check party movement around furniture and doorways. If a route is blocked, select **Automatic** and reload.
+When adding the Heretical layout, the mod places three temporary captives in the cages. Two use the game's fear script and one uses its crying script. If a script cannot start, the mod falls back to its animation clips. As with the palace prisoners, the bridge crowd and animation settings do not control these captives. Automatic leaves the native captives alone.
+
+The override includes the original decorations' surface meshes and pathfinding obstacles. It leaves doors, dialogue, worship, other NPCs and story triggers under game control. Existing interactions may remain available even if their decoration is hidden. Use a separate test save and check party movement around furniture and doorways. If a route is blocked, select **Automatic** and reload.
 
 ## Throne appearance
 

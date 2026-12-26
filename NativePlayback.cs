@@ -10,24 +10,27 @@ using Kingmaker.EntitySystem;
 using Kingmaker.Mechanics.Entities;
 
 namespace BridgeCustomizer {
- internal static class NativePlayback {
-    internal static bool Enabled;
+ internal sealed class NativePlayback {
+    internal bool Enabled=true;
+    readonly string label;
+    internal NativePlayback(string label) {this.label=label;}
+    internal readonly Ambient Clips=new Ambient();
     sealed class Request {
         internal AbstractUnitEntity Actor;
         internal string Key,Id;
         internal SceneEntitiesState Owner;
     }
-    static readonly Queue<Request> queue=new Queue<Request>();
-    static readonly List<CutscenePlayerData> players=new List<CutscenePlayerData>();
-    static SceneEntitiesState temporary;
-    static float elapsed;
-    static int fallback;
-    internal static int Count {get{return players.Count+queue.Count+fallback;}}
-    internal static string Status {get{return "Original scripts launched: "+players.Count+" / "+Count+"    Fallbacks: "+fallback;}}
-    internal static void Add(AbstractUnitEntity actor,string key,SceneEntitiesState owner,bool palace=false) {
+    readonly Queue<Request> queue=new Queue<Request>();
+    readonly List<CutscenePlayerData> players=new List<CutscenePlayerData>();
+    SceneEntitiesState temporary;
+    float elapsed;
+    int fallback;
+    internal int Count {get{return players.Count+queue.Count+fallback;}}
+    internal string Status {get{return label+" scripts launched: "+players.Count+" / "+Count+"    Fallbacks: "+fallback;}}
+    internal void Add(AbstractUnitEntity actor,string key,SceneEntitiesState owner) {
         string id;
-        if((!palace && !Enabled) || !Scripts.Ids.TryGetValue(key,out id)) {
-            Ambient.Add(actor,key);
+        if(!Enabled || !Scripts.Ids.TryGetValue(key,out id)) {
+            Clips.Add(actor,key);
             return;
         }
         queue.Enqueue(new Request{Actor=actor,Key=key,Id=id,Owner=owner});
@@ -48,7 +51,7 @@ namespace BridgeCustomizer {
         }
         return true;
     }
-    static void Start(Request r) {
+    void Start(Request r) {
         var scene=ResourcesLibrary.TryGetBlueprint<Cutscene>(r.Id);
         if(scene==null || scene.LockControl || scene.ForbidDialogs || scene.ShowOverlay ||
            (scene.Anchors!=null && scene.Anchors.Length!=0) ||
@@ -69,7 +72,11 @@ namespace BridgeCustomizer {
             catch {if(!data.IsDisposed && !data.IsFinished)data.Stop();players.Remove(data);throw;}
         }
     }
-    internal static void Update(float dt) {
+    internal void Update(float dt) {
+        StartQueued(dt);
+        Clips.Update(dt);
+    }
+    void StartQueued(float dt) {
         if(queue.Count==0 || Game.Instance==null || Game.Instance.IsUnloading || Game.Instance.IsPaused)return;
         elapsed+=Math.Max(0,Math.Min(0.2f,dt));
         int left=Math.Min(4,queue.Count);
@@ -81,18 +88,19 @@ namespace BridgeCustomizer {
             } catch(Exception e) {
                 fallback++;
                 Main.Log("Script fallback "+r.Id+" "+(fallback==1?e.ToString():e.Message));
-                Ambient.Add(r.Actor,r.Key);
+                Clips.Add(r.Actor,r.Key);
             }
         }
         if(queue.Count==0)Main.Log(Status);
     }
-    internal static void Clear() {
+    internal void Clear() {
         queue.Clear();
         var state=temporary;temporary=null;
         // SceneEntitiesState.Dispose invokes OnDispose for all remaining players
         // inside the engine's DisposeInProgress context, releasing their tracks.
         if(state!=null)try {state.Dispose();}catch(Exception e){Main.Log(e.ToString());}
         players.Clear();elapsed=0;fallback=0;
+        Clips.Clear();
     }
  }
 }

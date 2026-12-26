@@ -27,18 +27,54 @@ namespace BridgeCustomizer {
     }
     static HarmonyMethod Hook(string name) {return new HarmonyMethod(AccessTools.Method(typeof(NativeCrowd),name));}
 
+    // Quarters and palace never coexist, but quarters and bridge share a scene.
+    // Keep these registrations separate so redecorating cannot unhide the bridge.
+    static readonly List<UnitSpawner> captives=new List<UnitSpawner>();
+    static bool IsCabinCaptive(string name) {
+        return name=="Chaos_NPC_Slave 5" || name=="Chaos_NPC_Slave 5 (1)" || name=="Chaos_NPC_Slave 5 (2)";
+    }
+    static void Register(UnitSpawner spawn) {
+        sources.Add(spawn,new Member());
+        if(spawn.Data!=null && spawn.HasSpawned)Spawned(spawn,spawn.SpawnedUnit);
+    }
+    internal static void TrackCaptives(GameObject root,bool cabin) {
+        foreach(var spawn in root.GetComponentsInChildren<UnitSpawner>(true)) {
+            if(spawn==null || sources.ContainsKey(spawn))continue;
+            var parent=spawn.transform.parent;
+            if(parent==null)continue;
+            string n=spawn.name;
+            if(cabin) {
+                if(parent.name!="BackGroundNPC" || !IsCabinCaptive(n))continue;
+            } else {
+                if(parent.name!="ChaosNPC" || (n!="Royal (46)" && n!="Royal (47)" && n!="Royal (48)"))continue;
+            }
+            captives.Add(spawn);
+            Register(spawn);
+        }
+        Main.Log((cabin?"Quarters":"Palace")+" native prisoner spawners tracked: "+captives.Count);
+    }
+    internal static void ClearCaptives() {
+        foreach(var spawn in captives) {
+            Member member;
+            if(!sources.TryGetValue(spawn,out member))continue;
+            sources.Remove(spawn);
+            if(member.actor!=null)actors.Remove(member.actor);
+            member.Detach();
+        }
+        captives.Clear();
+    }
     internal static void Track(Scene scene) {
         foreach(var root in scene.GetRootGameObjects())
         foreach(var spawn in root.GetComponentsInChildren<UnitSpawner>(true)) {
             if(spawn==null || sources.ContainsKey(spawn))continue;
             string n=spawn.name;
+            if(IsCabinCaptive(n))continue;
             if(!n.StartsWith("Back_NPC_",StringComparison.Ordinal) &&
                !n.StartsWith("Chaos_NPC_",StringComparison.Ordinal) &&
                !n.StartsWith("Hope_CrewMemberNavy",StringComparison.Ordinal))continue;
-            sources.Add(spawn,new Member());
-            if(spawn.Data!=null && spawn.HasSpawned)Spawned(spawn,spawn.SpawnedUnit);
+            Register(spawn);
         }
-        Main.Log("Tracking native crowd in "+scene.name+" ("+sources.Count+" background spawners total)");
+        Main.Log("Tracking native crowd in "+scene.name+" ("+(sources.Count-captives.Count)+" bridge spawners total)");
     }
     // Spawn may finish before or after a view is attached. Remember the actor
     // even while detached so a replacement view gets the same treatment.
@@ -156,7 +192,7 @@ namespace BridgeCustomizer {
         }
     }
     internal static void Clear() {
-        views.Clear(); actors.Clear();
+        captives.Clear(); views.Clear(); actors.Clear();
         foreach(var member in sources.Values)member.Detach();
         sources.Clear();
     }

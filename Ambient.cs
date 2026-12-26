@@ -6,7 +6,6 @@ using Kingmaker.ResourceLinks;
 using Kingmaker.Visual.Animation;
 using Kingmaker.Visual.Animation.Actions;
 using Kingmaker.Visual.Animation.Kingmaker.Actions;
-using UMM=UnityModManagerNet.UnityModManager;
 
 namespace BridgeCustomizer {
  internal sealed class Motion {
@@ -18,22 +17,22 @@ namespace BridgeCustomizer {
     internal Motion(float min,float max) {Min=min; Max=Math.Max(min,max);}
  }
  // Only the visual tracks are replayed. Never create a persistent cutscene player.
- internal static class Ambient {
-    static readonly List<Performer> actors=new List<Performer>();
-    static readonly Dictionary<string,AnimationClipWrapper> clips=new Dictionary<string,AnimationClipWrapper>();
+ internal sealed class Ambient {
+    readonly List<Performer> actors=new List<Performer>();
+    readonly Dictionary<string,AnimationClipWrapper> clips=new Dictionary<string,AnimationClipWrapper>();
     static readonly System.Random random=new System.Random();
-    static int started,failed;
-    static float elapsed;
-    static bool reported;
-    internal static int Count { get {return actors.Count;} }
-    internal static string Status {get {return "Clip playback started: "+started+" / "+Count+"    Errors: "+failed;}}
+    int started,failed;
+    float elapsed;
+    bool reported;
+    internal int Count { get {return actors.Count;} }
+    internal string Status {get {return "Clip playback started: "+started+" / "+Count+"    Errors: "+failed;}}
     static float Range(float a,float b) {return a+(float)random.NextDouble()*(b-a);}
-    internal static void Add(AbstractUnitEntity unit,string key) { actors.Add(new Performer(unit,key)); }
-    internal static void Clear() {
+    internal void Add(AbstractUnitEntity unit,string key) { actors.Add(new Performer(this,unit,key)); }
+    internal void Clear() {
         foreach(var a in actors) try {a.Stop();} catch(Exception e){Main.Log(e.Message);}
         actors.Clear(); clips.Clear(); started=failed=0; elapsed=0; reported=false;
     }
-    internal static void Update(UMM.ModEntry mod,float dt) {
+    internal void Update(float dt) {
         if(actors.Count==0 || Game.Instance==null || Game.Instance.IsUnloading || Game.Instance.IsPaused)return;
         dt=Math.Min(0.2f,Math.Max(0f,dt));
         elapsed+=dt;
@@ -49,6 +48,7 @@ namespace BridgeCustomizer {
         if(!reported && (started+failed>=Count || elapsed>10)) {reported=true;Main.Log(Status);}
     }
     sealed class Performer {
+        readonly Ambient owner;
         readonly AbstractUnitEntity unit;
         internal readonly string Key;
         internal bool Disabled;
@@ -59,7 +59,8 @@ namespace BridgeCustomizer {
         bool played;
         float wait,remaining;
         AnimationActionHandle handle;
-        internal Performer(AbstractUnitEntity actor,string key) {
+        internal Performer(Ambient owner,AbstractUnitEntity actor,string key) {
+            this.owner=owner;
             unit=actor; Key=key; wait=Range(0.15f,key=="3d3779"?3f:1.5f);
         }
         internal void Stop() {
@@ -70,7 +71,7 @@ namespace BridgeCustomizer {
         internal void Tick(float dt) {
             if(wait>0) {wait-=dt;return;}
             if(handle!=null) {
-                if(handle.IsStarted && !played) {played=true;started++;}
+                if(handle.IsStarted && !played) {played=true;owner.started++;}
                 if(!handle.IsFinished && !handle.IsInterrupted && !handle.IsReleased && !handle.IsSkipped) {
                     if(Prayer && blendAt>0 && handle.IsStarted && handle.GetTime()>=blendAt) {
                         // Crossfade before the last frame can give way to a standing idle.
@@ -102,11 +103,11 @@ namespace BridgeCustomizer {
             var step=track[next++];
             if(step.Asset==null) {wait=Range(step.Min,step.Max);return;}
             AnimationClipWrapper clip;
-            if(!clips.TryGetValue(step.Asset,out clip) || clip==null) {
+            if(!owner.clips.TryGetValue(step.Asset,out clip) || clip==null) {
                 var link=new AnimationClipWrapperLink {AssetId=step.Asset};
                 clip=link.Load(false,false);
                 if(clip==null)throw new InvalidOperationException("Missing clip "+step.Asset);
-                clips[step.Asset]=clip;
+                owner.clips[step.Asset]=clip;
             }
             var manager=unit.View.AnimationManager;
             var action=UnitAnimationActionClip.Create(clip,"BridgeCustomizer");
