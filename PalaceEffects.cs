@@ -144,7 +144,7 @@ namespace BridgeCustomizer {
         var wicks=new List<Transform>();
         var failed=new HashSet<string>();
         int lights=0,particles=0;
-        using(var reader=new StreamReader(typeof(Palace).Assembly.GetManifestResourceStream("PalaceEffects.txt"))) {
+        using(var reader=new StreamReader(typeof(Palace).Assembly.GetManifestResourceStream(inCabin?"CabinEffects.txt":"PalaceEffects.txt"))) {
             string line;
             while((line=reader.ReadLine())!=null) {
                 if(!line.StartsWith(key+"|",StringComparison.Ordinal))continue;
@@ -153,6 +153,7 @@ namespace BridgeCustomizer {
                 if(failed.Contains(kind))continue;
                 try {
                     switch(r[1]) {
+                        case "N": if(inCabin)AddCabinCut(r);break;
                         case "L": AddLight(r);lights++;break;
                         case "P": AddParticles(r,parts);particles++;break;
                         case "C":
@@ -169,13 +170,13 @@ namespace BridgeCustomizer {
                             if(r[3]=="0")controllers.Add(node);
                             break;
                     }
-                } catch(Exception e){failed.Add(kind);Main.Log("Palace FX "+kind+": "+e);}
+                } catch(Exception e){failed.Add(kind);Main.Log("Decor FX "+kind+": "+e);}
             }
         }
         foreach(var t in controllers)try {Animate(t);}catch(Exception e){failed.Add("Animation");Main.Log(e.Message);}
         try {AddCandles(wicks);}catch(Exception e){failed.Add("Candles");Main.Log(e.Message);}
-        Main.Log("Palace FX "+key+" lights="+lights+" particles="+particles+" wicks="+wicks.Count);
-        if(failed.Count>0)Status+="  Some effects unavailable. See UMM log.";
+        Main.Log("Decor FX "+key+" lights="+lights+" particles="+particles+" wicks="+wicks.Count);
+        if(failed.Count>0)Status+="  Some components unavailable. See UMM log.";
     }
  }
 }

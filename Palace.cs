@@ -35,6 +35,7 @@ namespace BridgeCustomizer {
             (inside?"Decoration_Mechanics":"Decorations_Mechanics"));
     }
     static void Release() {
+        RestoreCabinCollision();
         ClearExtras();
         foreach(var r in hidden)if(r!=null)r.forceRenderingOff=false;
         hidden.Clear();
@@ -47,18 +48,21 @@ namespace BridgeCustomizer {
         bundles.Clear();
     }
     internal static void Clear() {
-        choice=0; lastMask=-1; timer=0; Status="";
+        inCabin=false; choice=0; lastMask=-1; timer=0; Status="";
         Release();
     }
-    internal static void Apply(int desired) {
+    internal static void Apply(int desired,int quarters) {
         if(choice!=0)Clear();
-        if(desired==0 || Game.Instance==null)return;
+        if(Game.Instance==null)return;
         var area=Game.Instance.CurrentlyLoadedArea;
-        if(area==null || (area.AssetGuid!=Interior && area.AssetGuid!=Exterior))return;
+        inCabin=Main.IsBridge(area);
+        if(inCabin)desired=quarters;
+        else if(area==null || (area.AssetGuid!=Interior && area.AssetGuid!=Exterior))return;
+        if(desired==0)return;
         inside=area.AssetGuid==Interior;
         choice=desired;
         lastMask=-1;
-        Refresh();
+        if(inCabin)RefreshCabin(); else Refresh();
     }
     // Etudes may stream the original decorations in or out after the main area loads.
     internal static void Update(float dt) {
@@ -66,7 +70,7 @@ namespace BridgeCustomizer {
         timer-=dt;
         if(timer>0)return;
         timer=1;
-        Refresh();
+        if(inCabin)RefreshCabin(); else Refresh();
     }
     static void Hide(GameObject root) {
         foreach(var light in root.GetComponentsInChildren<Light>(true)) {
@@ -145,7 +149,7 @@ namespace BridgeCustomizer {
         return value;
     }
     // Embedded layout contains references and transforms only. Never load a mechanics
-    // scene, instantiate a prefab, or copy scripts, colliders or spawners.
+    // scene or copy scripts or spawners. Only quarters include surface meshes.
     sealed class Assets {
         internal readonly List<string[]> catalog=new List<string[]>();
         readonly Dictionary<int,Object> loaded=new Dictionary<int,Object>();
@@ -183,15 +187,16 @@ namespace BridgeCustomizer {
     // world position, quaternion and scale in invariant decimal notation.
     static void Build(string key) {
         var assets=new Assets();
-        using(var reader=new StreamReader(typeof(Palace).Assembly.GetManifestResourceStream("PalaceLayout.txt"))) {
+        using(var reader=new StreamReader(typeof(Palace).Assembly.GetManifestResourceStream(inCabin?"CabinLayout.txt":"PalaceLayout.txt"))) {
             string line;
             while((line=reader.ReadLine())!=null && line!="---")assets.catalog.Add(line.Split('|'));
             while((line=reader.ReadLine())!=null) {
                 if(!line.StartsWith(key+"|",StringComparison.Ordinal))continue;
                 var row=line.Split('|');
                 var mesh=assets.Get<Mesh>(row[1]);
-                var mats=Array.ConvertAll(row[2].Split(','),assets.Get<Material>);
-                if(mesh.subMeshCount!=mats.Length)throw new IOException("Unexpected submesh count for "+mesh.name);
+                bool surface=inCabin && row[2].Length==0;
+                var mats=surface?null:Array.ConvertAll(row[2].Split(','),assets.Get<Material>);
+                if(!surface && mesh.subMeshCount!=mats.Length)throw new IOException("Unexpected submesh count for "+mesh.name);
                 var v=new float[10];
                 for(int j=0;j<v.Length;j++)v[j]=float.Parse(row[j+4],CultureInfo.InvariantCulture);
                 var go=new GameObject(mesh.name);
@@ -201,6 +206,11 @@ namespace BridgeCustomizer {
                 t.localPosition=new Vector3(v[0],v[1],v[2]);
                 t.localRotation=new Quaternion(v[3],v[4],v[5],v[6]);
                 t.localScale=new Vector3(v[7],v[8],v[9]);
+                if(surface) {
+                    if(go.layer!=27)throw new IOException("Unexpected cabin collision layer");
+                    go.AddComponent<MeshCollider>().sharedMesh=mesh;
+                    continue;
+                }
                 go.AddComponent<MeshFilter>().sharedMesh=mesh;
                 go.AddComponent<MeshRenderer>().sharedMaterials=mats;
             }

@@ -1,6 +1,14 @@
-# Bridge Customizer 0.7.0
+# Bridge Customizer 0.8.0
 
 Single-player preview for Rogue Trader 1.7.2.2549 on Windows with Unity Mod Manager. No game assets are bundled.
+
+## Captain's quarters theme (experimental)
+
+The selector below **Bridge theme** changes the private quarters independently. **Automatic** follows the game. **Default** hides conviction decorations. **Dogmatic**, **Heretical** and **Iconoclast** use the game's quarters layouts. When the matching conviction scene is already loaded, the game controls its progression. The reconstructed Heretical layout includes both the altar and the later braziers and censers.
+
+Reload a save or return to the bridge from another area after changing the setting. Walking between the bridge and the quarters within the same area may not reload it.
+
+The override includes the original decorations' surface meshes and pathfinding obstacles. It leaves doors, dialogue, worship, NPCs and story triggers under game control. Existing interactions may remain available even if their decoration is hidden. Use a separate test save and check party movement around furniture and doorways. If a route is blocked, select **Automatic** and reload.
 
 ## Throne appearance
 
@@ -77,7 +85,7 @@ The mod does not set conviction points, flags or etudes. It gives the added char
 
 ## Revert
 
-Choose Automatic for all four selectors and reload the area. To remove the mod, close the game and remove only the BridgeCustomizer folder from UnityModManager. If a loading problem occurs, remove the mod and use the original save.
+Choose Automatic for all five selectors and reload the area. To remove the mod, close the game and remove only the BridgeCustomizer folder from UnityModManager. If a loading problem occurs, remove the mod and use the original save.
 
 ## Build from source
 

@@ -2,7 +2,7 @@
   "Id": "BridgeCustomizer",
   "DisplayName": "Bridge Customizer",
   "Author": "Codex",
-  "Version": "0.7.0",
+  "Version": "0.8.0",
   "ManagerVersion": "0.25.0",
   "AssemblyName": "BridgeCustomizer.dll",
   "EntryMethod": "BridgeCustomizer.Main.Load"

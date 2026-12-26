@@ -4,11 +4,11 @@ param([Parameter(Mandatory=$true)][string]$GameDir,
 $ErrorActionPreference='Stop'
 $managed=Join-Path $GameDir 'WH40KRT_Data\Managed'
 New-Item -Type Directory -Force $Destination | Out-Null
-$refs=Get-ChildItem $managed -Filter '*.dll' | Where-Object { $_.Name -match '^(Unity\.RenderPipelines\.Core\.Runtime|Unity\.VisualEffectGraph\.Runtime|ContextData|StateHasher|Newtonsoft.Json|MemoryPack|mscorlib|netstandard|System|System.Core|System.Xml|Code|0Harmony|RogueTrader\..*|Kingmaker\..*|Owlcat\..*|UnityEngine(\..*)?|AK.Wwise.Unity.API)\.dll$' } | ForEach-Object {"/reference:" + $_.Name}
+$refs=Get-ChildItem $managed -Filter '*.dll' | Where-Object { $_.Name -match '^(AstarPathfindingProject|Unity\.RenderPipelines\.Core\.Runtime|Unity\.VisualEffectGraph\.Runtime|ContextData|StateHasher|Newtonsoft.Json|MemoryPack|mscorlib|netstandard|System|System.Core|System.Xml|Code|0Harmony|RogueTrader\..*|Kingmaker\..*|Owlcat\..*|UnityEngine(\..*)?|AK.Wwise.Unity.API)\.dll$' } | ForEach-Object {"/reference:" + $_.Name}
 $compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 Push-Location $managed
 try {
-& $compiler /nologo /target:library /optimize+ /nostdlib /noconfig "/out:$Destination\BridgeCustomizer.dll" "/reference:$UMM\UnityModManager.dll" $refs "/resource:$PSScriptRoot\PalaceLayout.txt,PalaceLayout.txt" "/resource:$PSScriptRoot\PalaceEffects.txt,PalaceEffects.txt" "$PSScriptRoot\PalaceEffects.cs" "$PSScriptRoot\Palace.cs" "$PSScriptRoot\Main.cs" "$PSScriptRoot\Flags.cs" "$PSScriptRoot\Crowds.cs" "$PSScriptRoot\Ambient.cs" "$PSScriptRoot\Routines.cs" "$PSScriptRoot\NativePlayback.cs" "$PSScriptRoot\Scripts.cs"
+& $compiler /nologo /target:library /optimize+ /nostdlib /noconfig "/out:$Destination\BridgeCustomizer.dll" "/reference:$UMM\UnityModManager.dll" $refs "/resource:$PSScriptRoot\CabinLayout.txt,CabinLayout.txt" "/resource:$PSScriptRoot\CabinEffects.txt,CabinEffects.txt" "$PSScriptRoot\Cabin.cs" "/resource:$PSScriptRoot\PalaceLayout.txt,PalaceLayout.txt" "/resource:$PSScriptRoot\PalaceEffects.txt,PalaceEffects.txt" "$PSScriptRoot\PalaceEffects.cs" "$PSScriptRoot\Palace.cs" "$PSScriptRoot\Main.cs" "$PSScriptRoot\Flags.cs" "$PSScriptRoot\Crowds.cs" "$PSScriptRoot\Ambient.cs" "$PSScriptRoot\Routines.cs" "$PSScriptRoot\NativePlayback.cs" "$PSScriptRoot\Scripts.cs"
 if ($LASTEXITCODE) {throw 'Build failed'}
 } finally { Pop-Location }
 Copy-Item "$PSScriptRoot\Info.json" $Destination -Force

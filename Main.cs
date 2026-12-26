@@ -18,7 +18,7 @@ using UMM = UnityModManagerNet.UnityModManager;
 namespace BridgeCustomizer {
  public class Settings : UMM.ModSettings {
     public bool OriginalScripts=true;
-    public int Theme = 0, CeilingFlags = 0, PalaceTheme = 0, Throne = 0;
+    public int Theme = 0, CabinTheme = 0, CeilingFlags = 0, PalaceTheme = 0, Throne = 0;
     public bool Lighting = true, Crowd = true, Music = false, Animate = true;
     public override void Save(UMM.ModEntry mod) { Save(this,mod); }
  }
@@ -37,10 +37,10 @@ namespace BridgeCustomizer {
     static readonly string[] Thrones = {"Automatic","Original","Voidfarer"};
     static readonly string[] Keys = {"","","Faith","Chaos","Hope"};
     static readonly string[] Tracks = {"","Hub","FaithHubSoulmark","ChaosSoulmark","HopeHubSoulmark"};
-    static readonly string[] Native = {"","","VoidshipBridge_SoulMarkFate_Mechanics","VoidshipBridge_SoulMarkChaos_Mechanics","VoidshipBridge_SoulMarkHope_Mechanics"};
+    internal static readonly string[] Native = {"","","VoidshipBridge_SoulMarkFate_Mechanics","VoidshipBridge_SoulMarkChaos_Mechanics","VoidshipBridge_SoulMarkHope_Mechanics"};
     static readonly FieldInfo Overrides=AccessTools.Field(typeof(BlueprintAreaPart),"m_SceneOverrides");
     static Settings prefs;
-    static int theme,flags,throne;
+    static int theme,flags,throne,cabin;
     static bool regularBridge;
     static string throneStatus="";
     static bool lighting,crowd,music,animate;
@@ -50,13 +50,14 @@ namespace BridgeCustomizer {
     static IDisposable subscription;
     sealed class BridgeEvents : IAreaHandler {
         public void OnAreaBeginUnloading() { Clear(); }
-        public void OnAreaDidLoad() { Palace.Apply(prefs.PalaceTheme); Populate(); }
+        public void OnAreaDidLoad() { Palace.Apply(prefs.PalaceTheme,cabin); Populate(); }
     }
     static readonly List<Renderer> hidden=new List<Renderer>();
     static string status="Waiting for bridge";
     internal static void Log(string text) {entry.Logger.Log(text);}
     public static bool Load(UMM.ModEntry mod) {
         entry=mod; prefs=UMM.ModSettings.Load<Settings>(mod) ?? new Settings();
+        if(prefs.CabinTheme<0 || prefs.CabinTheme>=Titles.Length)prefs.CabinTheme=0;
         if(prefs.Theme<0 || prefs.Theme>=Titles.Length) prefs.Theme=0;
         if(prefs.CeilingFlags<0 || prefs.CeilingFlags>=Flags.Titles.Length)prefs.CeilingFlags=0;
         if(prefs.Throne<0 || prefs.Throne>=Thrones.Length)prefs.Throne=0;
@@ -111,13 +112,13 @@ namespace BridgeCustomizer {
         } catch(Exception e) {Log("Could not select bridge throne: "+e);}
     }
     static void ApplySelection() {
-        throne=prefs.Throne;
+        cabin=prefs.CabinTheme; throne=prefs.Throne;
         flags=prefs.CeilingFlags; theme=prefs.Theme; lighting=prefs.Lighting; crowd=prefs.Crowd;
         music=prefs.Music; animate=prefs.Animate;
         NativePlayback.Enabled=prefs.OriginalScripts;
     }
     static bool Pending() {
-        return throne!=prefs.Throne || flags!=prefs.CeilingFlags || theme!=prefs.Theme || lighting!=prefs.Lighting || crowd!=prefs.Crowd ||
+        return cabin!=prefs.CabinTheme || throne!=prefs.Throne || flags!=prefs.CeilingFlags || theme!=prefs.Theme || lighting!=prefs.Lighting || crowd!=prefs.Crowd ||
             music!=prefs.Music || animate!=prefs.Animate || NativePlayback.Enabled!=prefs.OriginalScripts;
     }
     static void Update(UMM.ModEntry mod,float dt) {
@@ -129,6 +130,8 @@ namespace BridgeCustomizer {
     static void Draw(UMM.ModEntry mod) {
         GUILayout.Label("Bridge theme");
         int selected=GUILayout.SelectionGrid(prefs.Theme,Titles,5);
+        GUILayout.Label("Captain's quarters theme (experimental)");
+        int quarters=GUILayout.SelectionGrid(prefs.CabinTheme,Titles,5);
         GUILayout.Label("Large ceiling flags (experimental) - Automatic follows the bridge theme");
         int banners=GUILayout.SelectionGrid(prefs.CeilingFlags,Flags.Titles,6);
         GUILayout.Label("Throne appearance (Voidfarer requires the active Voidfarer Pack)");
@@ -142,10 +145,10 @@ namespace BridgeCustomizer {
         GUILayout.Label("Dargonus palace theme (experimental) - interior and exterior");
         int palace=GUILayout.SelectionGrid(prefs.PalaceTheme,Titles,5);
         if(palace>=0 && palace<Titles.Length && selected>=0 && selected<Titles.Length && banners>=0 && banners<Flags.Titles.Length &&
-           seat>=0 && seat<Thrones.Length &&
-           (seat!=prefs.Throne || palace!=prefs.PalaceTheme || banners!=prefs.CeilingFlags || selected!=prefs.Theme || lights!=prefs.Lighting ||
+           quarters>=0 && quarters<Titles.Length && seat>=0 && seat<Thrones.Length &&
+           (quarters!=prefs.CabinTheme || seat!=prefs.Throne || palace!=prefs.PalaceTheme || banners!=prefs.CeilingFlags || selected!=prefs.Theme || lights!=prefs.Lighting ||
            extras!=prefs.Crowd || motion!=prefs.Animate || scripts!=prefs.OriginalScripts || audio!=prefs.Music)) {
-            prefs.Throne=seat; prefs.PalaceTheme=palace; prefs.CeilingFlags=banners; prefs.Theme=selected; prefs.Lighting=lights; prefs.Crowd=extras;
+            prefs.CabinTheme=quarters; prefs.Throne=seat; prefs.PalaceTheme=palace; prefs.CeilingFlags=banners; prefs.Theme=selected; prefs.Lighting=lights; prefs.Crowd=extras;
             prefs.Animate=motion; prefs.OriginalScripts=scripts; prefs.Music=audio;
             try {prefs.Save(mod); saveError="";}
             catch(Exception e) {saveError="Unable to save settings. See UMM log.";Log(e.ToString());}
@@ -153,8 +156,8 @@ namespace BridgeCustomizer {
         GUILayout.Label("Changes save automatically. Reload a save or re-enter the relevant area to apply.");
         if(Palace.Status.Length>0)GUILayout.Label(Palace.Status);
         if(saveError.Length!=0)GUILayout.Label(saveError);
-        if(Pending())GUILayout.Label("Next bridge load: "+Titles[prefs.Theme]+" / flags "+Flags.Titles[prefs.CeilingFlags]+" / throne "+Thrones[prefs.Throne]+
-            "\nCurrent settings: "+Titles[theme]+" / flags "+Flags.Titles[flags]+" / throne "+Thrones[throne]);
+        if(Pending())GUILayout.Label("Next bridge load: "+Titles[prefs.Theme]+" / quarters "+Titles[prefs.CabinTheme]+" / flags "+Flags.Titles[prefs.CeilingFlags]+" / throne "+Thrones[prefs.Throne]+
+            "\nCurrent settings: "+Titles[theme]+" / quarters "+Titles[cabin]+" / flags "+Flags.Titles[flags]+" / throne "+Thrones[throne]);
         else if(theme==0)GUILayout.Label("Automatic follows the game.");
         if(throneStatus.Length>0)GUILayout.Label(throneStatus);
         if(Flags.Status.Length>0)GUILayout.Label(Flags.Status);
@@ -162,7 +165,7 @@ namespace BridgeCustomizer {
         if(NativePlayback.Count>0) GUILayout.Label(NativePlayback.Status);
         if(Ambient.Count>0) GUILayout.Label(Ambient.Status);
     }
-    static bool IsBridge(BlueprintAreaPart area) {return area!=null && area.AssetGuid==Bridge;}
+    internal static bool IsBridge(BlueprintAreaPart area) {return area!=null && area.AssetGuid==Bridge;}
     static void Art(BlueprintAreaPart __instance,ref SceneReference __result) { Pick(__instance,false,ref __result); }
     static void Light(BlueprintAreaPart __instance,ref SceneReference __result) { Pick(__instance,true,ref __result); }
     static void Pick(BlueprintAreaPart area,bool light,ref SceneReference result) {
