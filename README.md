@@ -1,10 +1,10 @@
-# Bridge Customizer 0.8.1
+# Bridge Customizer 0.8.2
 
 Single-player preview for Rogue Trader 1.7.2.2549 on Windows with Unity Mod Manager. No game assets are bundled.
 
-## What's new in 0.8.1
+## What's new in 0.8.2
 
-With **Match ambient characters** enabled, replacing the bridge crowd now also hides NPC outlines and equipment attached after loading. This addresses reports of floating books, grenades and censers. The change passed offline checks and still needs confirmation on a naturally unlocked Dogmatic bridge.
+With **Match ambient characters** enabled, the mod hides native background NPCs once when replacing the bridge crowd. It now responds to spawn, appearance and equipment changes for individual NPCs instead of scanning the crowd four times a second. It restores hidden components when a view detaches or the area unloads. This addresses reports of floating books, grenades and censers. The change passed offline checks and still needs confirmation on a naturally unlocked Dogmatic bridge.
 
 ## Captain's quarters theme (experimental)
 

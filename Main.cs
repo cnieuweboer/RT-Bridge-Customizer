@@ -73,6 +73,7 @@ namespace BridgeCustomizer {
             h.Patch(load,prefix:Patch("BeforeLoad"));
             h.Patch(AccessTools.Method(typeof(DlcVisualSwitch),"Start"),postfix:Patch("SelectThrone"));
             h.Patch(AccessTools.Method(AccessTools.TypeByName("Kingmaker.Visual.Sound.MusicStateHandler"),"HandleUpdateArea"),transpiler:Patch("MusicIL"));
+            NativeCrowd.Install(h);
             subscription=EventBus.Subscribe((object)new BridgeEvents());
             mod.OnUpdate=Update;
             Log("Loaded "+Titles[theme]); return true;
@@ -121,7 +122,6 @@ namespace BridgeCustomizer {
     }
     static void Update(UMM.ModEntry mod,float dt) {
         Palace.Update(dt);
-        NativeCrowd.Update(dt);
         if(!Palace.HasPrisoners && (theme<2 || !crowd || !animate))return;
         NativePlayback.Update(dt);
         Ambient.Update(mod,dt);
@@ -256,7 +256,6 @@ namespace BridgeCustomizer {
                 if(i==theme || !native.isLoaded)continue;
                 NativeCrowd.Track(native);
             }
-            NativeCrowd.Update(0);
             if(theme==1)return;
 
             var spots=theme==2?Crowds.fate:theme==3?Crowds.chaos:Crowds.hope;
