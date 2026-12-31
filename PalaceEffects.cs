@@ -43,6 +43,7 @@ namespace BridgeCustomizer {
         new Spot("c972a9b4605d4c6baf7ec11bec2997a8",140.290873f,0.209076f,7.809893f,211.77593f,"5c6ffc")
     };
     static void SpawnPrisoners(string scene) {
+        if(!NativeCrowd.Ready)return;
         prisoners=new SceneEntitiesState(scene){SkipSerialize=true};
         int count=0;
         foreach(var spot in inCabin?CabinCaptives:PalaceCaptives) {
@@ -154,7 +155,7 @@ namespace BridgeCustomizer {
                 if(failed.Contains(kind))continue;
                 try {
                     switch(r[1]) {
-                        case "N": if(inCabin)AddCabinCut(r);break;
+                        case "N": if(inCabin)AddDecorationCut(r);break;
                         case "L": AddLight(r);lights++;break;
                         case "P": AddParticles(r,parts);particles++;break;
                         case "C":

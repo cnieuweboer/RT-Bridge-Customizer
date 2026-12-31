@@ -1,0 +1,30 @@
+# Bridge Customizer compatibility
+
+If another mod also selects bridge scenes, changes the throne or replaces the conviction crowd, use Automatic for the overlapping feature where possible. Shared targets can affect the result depending on patch order. No specific conflict is confirmed here.
+
+Unity Mod Manager registers these Harmony patches at startup. Settings control their effects. Reload a save or reenter the area after changing settings.
+
+Area loading is required. If a patch group fails to install, Bridge Customizer attempts to remove only that group's patches and reports the failure in Unity Mod Manager. Without bridge scenery selection, the bridge follows the game and matching lighting, music, interactions and crowd replacement stay inactive. Independent options such as the throne remain available. If actor tracking fails, crowd replacement and extra prisoners stay off. The belt and censer filters can fail independently while renderer hiding continues.
+
+| Target | What changes and when |
+|---|---|
+| `Game.LoadArea(BlueprintArea, BlueprintAreaEnterPoint, AutoSaveMode, SaveInfo, Action)` | A prefix captures bridge settings before scene selection. |
+| `BlueprintAreaPart.StaticScene` and `LightScene` getters | Postfixes select bridge scenery and optional matching lighting for a forced theme. |
+| `DlcVisualSwitch.Start` | A postfix applies the requested throne to the regular bridge, respecting the DLC check. |
+| `MusicStateHandler.HandleUpdateArea` | A transpiler filters only three area music selections passed to Wwise SetState. Combat and story calls pass through. |
+| `UnitSpawnerBase.Spawn()`, `EntityViewBase.AttachToData` and `DetachFromData` | Spawn and attach postfixes track hidden native actors. A detach prefix restores the view before reuse. |
+| `AbstractUnitEntityView.MarkRenderersAndCollidersAreUpdated` and `UnitViewHandsEquipment.RaiseModelSpawned` | Postfixes hide rebuilt visuals and newly attached equipment on tracked actors. |
+| `UnitViewHandsEquipment.UpdateBeltPrefabs()` | A transpiler extends the `Character.ForbidBeltItemVisualization` check to hidden NPC views. Owlcat still handles belt cleanup. Mods that replace this check may bypass the optimization. Renderer suppression remains active. |
+| `UnitAnimationDecoratorManager.ShowDecorator(UnitAnimationDecoratorObject, AbstractUnitEntityView)` | A prefix skips the original only for the Ambient Censer prop event on a hidden view. Other props and visible actors pass through. |
+| `OvertipUnitView.CheckVisibility` and `LightweightUnitOvertipView.CheckVisibility` getters | Postfixes suppress overhead labels for hidden actors. |
+| `PointerController.GetClickableObject(RaycastHit)` | A postfix removes hidden NPCs from hover and click selection before the game ranks hits. It leaves physical collision and scripted interactions unchanged. |
+| `OvertipMapObjectVM.CheckNeedOvertip(MapObjectEntity)` and `MapObjectView.HighlightOnHover` getter | Postfixes suppress prompts and highlights only for replaced conviction markers when the bridge interaction option is enabled. |
+| `ClickMapObjectHandler.CheckMapObject` and `TryInteract` | With the same option enabled, a postfix excludes hidden markers from pointer selection. A prefix skips direct interaction attempts on those markers before the game selects an actor. |
+
+The optional interaction override also listens for scene loads while on the regular bridge. In the replaced SoulMark mechanics scenes it hides the bridge inspection markers, Dogmatic altar objects and central dynamic cover. It temporarily disables their colliders, grid modifiers and navigation cuts. Mods moving or reusing these objects may overlap. The mod leaves the serialized interaction state alone.
+
+The optional palace collision setting uses the existing scene events. It disables decoration mesh colliders, box colliders and rectangular navigation cuts on replaced palace scenery and recreates the selected layout under a temporary parent. Mods that change these decoration roots or scripted walking routes may overlap. The option defaults to off and adds no Harmony patches.
+
+If the music or belt code differs from the expected pattern, the affected filter leaves the incoming code unchanged and reports a warning once.
+
+Area lifecycle events handle setup and cleanup. Unity scene events refresh palace and quarters decorations and reconcile late bridge crowds. A matching native crowd replaces temporary actors. A temporary update callback supports animation playback and script startup. Changes affect loaded scenes and temporary actors. The mod does not edit conviction scores, story flags, etudes or blueprint files.

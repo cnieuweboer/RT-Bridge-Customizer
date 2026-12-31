@@ -1,11 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection.Emit;
 using HarmonyLib;
+using Kingmaker.Code.UI.MVVM.View.Overtips.Unit;
+using Kingmaker.Code.UI.MVVM.VM.Overtips.Unit;
+using Kingmaker.Controllers.Clicks;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.View;
+using Kingmaker.View.Animation;
 using Kingmaker.View.Equipment;
 using Kingmaker.View.Mechanics.Entities;
 using Kingmaker.View.Spawners;
+using Kingmaker.Visual.CharacterSystem;
 using Owlcat.Runtime.Visual.Highlighting;
 using Owlcat.Runtime.Visual.OccludedObjectHighlighting;
 using UnityEngine;
@@ -17,18 +23,102 @@ namespace BridgeCustomizer {
     static readonly Dictionary<AbstractUnitEntity,Member> actors=new Dictionary<AbstractUnitEntity,Member>();
     static readonly Dictionary<AbstractUnitEntityView,Member> views=new Dictionary<AbstractUnitEntityView,Member>();
 
+    internal static bool Ready {get;private set;}
+    internal static void InstallBelt(Harmony h) {
+        h.Patch(AccessTools.Method(typeof(UnitViewHandsEquipment),"UpdateBeltPrefabs",Type.EmptyTypes),transpiler:Hook("BeltVisibilityIL"));
+    }
+    internal static void InstallCenser(Harmony h) {
+        h.Patch(AccessTools.Method(typeof(UnitAnimationDecoratorManager),"ShowDecorator",
+            new[]{typeof(UnitAnimationDecoratorObject),typeof(AbstractUnitEntityView)}),prefix:Hook("AllowDecorator"));
+    }
     internal static void Install(Harmony h) {
         h.Patch(AccessTools.Method(typeof(UnitSpawnerBase),"Spawn",Type.EmptyTypes),postfix:Hook("Spawned"));
-        h.Patch(AccessTools.Method(typeof(EntityViewBase),"AttachToData"),postfix:Hook("Attached"));
-        h.Patch(AccessTools.Method(typeof(EntityViewBase),"DetachFromData"),prefix:Hook("Detaching"));
+        h.Patch(AccessTools.Method(typeof(EntityViewBase),"AttachToData",new[]{typeof(Kingmaker.EntitySystem.Interfaces.IEntity)}),postfix:Hook("Attached"));
+        h.Patch(AccessTools.Method(typeof(EntityViewBase),"DetachFromData",Type.EmptyTypes),prefix:Hook("Detaching"));
         // Owlcat's Character.OnUpdated subscriber calls this for both baked and rebuilt outfits.
-        h.Patch(AccessTools.Method(typeof(AbstractUnitEntityView),"MarkRenderersAndCollidersAreUpdated"),postfix:Hook("Changed"));
-        h.Patch(AccessTools.Method(typeof(UnitViewHandsEquipment),"RaiseModelSpawned"),postfix:Hook("EquipmentChanged"));
+        h.Patch(AccessTools.Method(typeof(AbstractUnitEntityView),"MarkRenderersAndCollidersAreUpdated",Type.EmptyTypes),postfix:Hook("Changed"));
+        h.Patch(AccessTools.Method(typeof(UnitViewHandsEquipment),"RaiseModelSpawned",Type.EmptyTypes),postfix:Hook("EquipmentChanged"));
+        h.Patch(AccessTools.PropertyGetter(typeof(OvertipUnitView),"CheckVisibility"),postfix:Hook("UnitVisibility"));
+        h.Patch(AccessTools.PropertyGetter(typeof(LightweightUnitOvertipView),"CheckVisibility"),postfix:Hook("LightweightVisibility"));
+        h.Patch(AccessTools.Method(typeof(PointerController),"GetClickableObject",new[]{typeof(RaycastHit)}),postfix:Hook("FilterPointerTarget"));
+        Ready=true;
     }
+    // SelectClickObject ranks each hit for both hover and click. Reject the
+    // hidden candidate here so the ground or another actor can still win.
+    static void FilterPointerTarget(ref GameObject __result) {
+        if(views.Count==0 || __result==null)return;
+        var view=__result.GetComponentInParent<EntityViewBase>() as AbstractUnitEntityView;
+        if(view!=null && views.ContainsKey(view))__result=null;
+    }
+    // Extend only the belt creation guard. Owlcat still clears stale slots,
+    // filters the outfit and updates lights. Never write the Character flag.
+    static IEnumerable<CodeInstruction> BeltVisibilityIL(IEnumerable<CodeInstruction> code) {
+        var ops=new List<CodeInstruction>(code);
+        var field=AccessTools.Field(typeof(Character),"ForbidBeltItemVisualization");
+        var character=AccessTools.Field(typeof(UnitViewHandsEquipment),"Character");
+        var peaceful=AccessTools.PropertyGetter(typeof(Character),"PeacefulMode");
+        var cutscene=AccessTools.PropertyGetter(typeof(UnitViewHandsEquipment),"HiddenByCutscene");
+        int at=-1,hits=0;
+        for(int i=0;i<ops.Count;i++) {
+            if(ops[i].opcode!=OpCodes.Ldfld || field==null || !field.Equals(ops[i].operand))continue;
+            hits++;at=i;
+        }
+        // All three guards must still jump to the same cleanup block.
+        if(hits!=1 || at<6 || at+4>=ops.Count || field.FieldType!=typeof(bool) ||
+           character==null || peaceful==null || cutscene==null ||
+           ops[at-6].opcode!=OpCodes.Ldarg_0 || !ops[at-5].LoadsField(character) || !ops[at-4].Calls(peaceful) ||
+           !TrueBranch(ops[at-3]) || !TrueBranch(ops[at+1]) || !TrueBranch(ops[at+4]) ||
+           !SharedCleanup(ops,at) ||
+           ops[at-2].opcode!=OpCodes.Ldarg_0 || !ops[at-1].LoadsField(character) ||
+           ops[at+2].opcode!=OpCodes.Ldarg_0 || !ops[at+3].Calls(cutscene) ||
+           ops[at].blocks.Count!=0 || ops[at+1].blocks.Count!=0 || ops[at+1].labels.Count!=0) {
+            Main.WarnOnce("Belt guard changed. Using renderer suppression only.");
+            return ops;
+        }
+        ops.Insert(at+1,new CodeInstruction(OpCodes.Ldarg_0));
+        ops.Insert(at+2,new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(NativeCrowd),"ForbidBelt")));
+        return ops;
+    }
+    static bool TrueBranch(CodeInstruction op) {
+        return op.opcode==OpCodes.Brtrue || op.opcode==OpCodes.Brtrue_S;
+    }
+    static bool SharedCleanup(List<CodeInstruction> ops,int at) {
+        // Harmony may assign different labels to branches with the same destination.
+        if(!(ops[at-3].operand is Label) || !(ops[at+1].operand is Label) || !(ops[at+4].operand is Label))return false;
+        for(int i=at+5;i<ops.Count;i++) {
+            var labels=ops[i].labels;
+            if(labels.Contains((Label)ops[at+1].operand))
+                return labels.Contains((Label)ops[at-3].operand) && labels.Contains((Label)ops[at+4].operand);
+        }
+        return false;
+    }
+    static bool ForbidBelt(bool forbidden,UnitViewHandsEquipment equipment) {
+        return forbidden || (views.Count!=0 && equipment.View!=null && views.ContainsKey(equipment.View));
+    }
+    // Cached props are reactivated without another renderer notification.
+    // Skip only the censer event on a hidden view, leaving the animation running.
+    static bool AllowDecorator(UnitAnimationDecoratorObject __0,AbstractUnitEntityView __1) {
+        return views.Count==0 || __1==null || !views.ContainsKey(__1) || __0==null ||
+            __0.name!="decorator_1_Male@Ambient_Censer";
+    }
+    // Highlight Objects draws names separately from the actor's outline.
+    // Resolve the current binding each time because Owlcat reuses UI views.
+    static void UnitVisibility(OvertipUnitView __instance,ref bool __result) {
+        if(!__result || actors.Count==0)return;
+        var vm=__instance.GetViewModel() as OvertipEntityUnitVM;
+        if(vm!=null && Hidden(vm.Unit as AbstractUnitEntity))__result=false;
+    }
+    static void LightweightVisibility(LightweightUnitOvertipView __instance,ref bool __result) {
+        if(!__result || actors.Count==0)return;
+        var vm=__instance.GetViewModel() as LightweightUnitOvertipVM;
+        if(vm!=null && Hidden(vm.Unit as AbstractUnitEntity))__result=false;
+    }
+    static bool Hidden(AbstractUnitEntity actor) {return actor!=null && actors.ContainsKey(actor);}
     static HarmonyMethod Hook(string name) {return new HarmonyMethod(AccessTools.Method(typeof(NativeCrowd),name));}
 
     // Quarters and palace never coexist, but quarters and bridge share a scene.
     // Keep these registrations separate so redecorating cannot unhide the bridge.
+    static readonly List<UnitSpawner> bridge=new List<UnitSpawner>();
     static readonly List<UnitSpawner> captives=new List<UnitSpawner>();
     static bool IsCabinCaptive(string name) {
         return name=="Chaos_NPC_Slave 5" || name=="Chaos_NPC_Slave 5 (1)" || name=="Chaos_NPC_Slave 5 (2)";
@@ -38,6 +128,7 @@ namespace BridgeCustomizer {
         if(spawn.Data!=null && spawn.HasSpawned)Spawned(spawn,spawn.SpawnedUnit);
     }
     internal static void TrackCaptives(GameObject root,bool cabin) {
+        if(!Ready)return;
         foreach(var spawn in root.GetComponentsInChildren<UnitSpawner>(true)) {
             if(spawn==null || sources.ContainsKey(spawn))continue;
             var parent=spawn.transform.parent;
@@ -53,15 +144,17 @@ namespace BridgeCustomizer {
         }
         Main.Log((cabin?"Quarters":"Palace")+" native prisoner spawners tracked: "+captives.Count);
     }
-    internal static void ClearCaptives() {
-        foreach(var spawn in captives) {
+    internal static void ClearCaptives() {Untrack(captives);}
+    internal static void ClearBridge() {Untrack(bridge);}
+    static void Untrack(List<UnitSpawner> list) {
+        foreach(var spawn in list) {
             Member member;
             if(!sources.TryGetValue(spawn,out member))continue;
             sources.Remove(spawn);
             if(member.actor!=null)actors.Remove(member.actor);
             member.Detach();
         }
-        captives.Clear();
+        list.Clear();
     }
     internal static void Track(Scene scene) {
         foreach(var root in scene.GetRootGameObjects())
@@ -72,6 +165,7 @@ namespace BridgeCustomizer {
             if(!n.StartsWith("Back_NPC_",StringComparison.Ordinal) &&
                !n.StartsWith("Chaos_NPC_",StringComparison.Ordinal) &&
                !n.StartsWith("Hope_CrewMemberNavy",StringComparison.Ordinal))continue;
+            bridge.Add(spawn);
             Register(spawn);
         }
         Main.Log("Tracking native crowd in "+scene.name+" ("+(sources.Count-captives.Count)+" bridge spawners total)");
@@ -120,6 +214,7 @@ namespace BridgeCustomizer {
         AbstractUnitEntityView view;
         bool refreshing;
         readonly List<Renderer> renderers=new List<Renderer>();
+        readonly List<Light> lights=new List<Light>();
         readonly List<Highlighter> outlines=new List<Highlighter>();
         readonly List<OccludedObjectHighlighter> occluded=new List<OccludedObjectHighlighter>();
         // Keep ownership local to this view. A refresh must never restore a
@@ -159,6 +254,8 @@ namespace BridgeCustomizer {
                 next.Add(r);
                 if(!r.forceRenderingOff)r.forceRenderingOff=true;
             }
+            go.GetComponentsInChildren<Light>(true,lights);
+            foreach(var light in lights)Suppress(light);
             go.GetComponentsInChildren<Highlighter>(true,outlines);
             foreach(var h in outlines)Suppress(h);
             go.GetComponentsInChildren<OccludedObjectHighlighter>(true,occluded);
@@ -186,13 +283,13 @@ namespace BridgeCustomizer {
                 changed.UnionWith(next);
                 Main.Log("Native crowd appearance: "+e);
             } finally {
-                next.Clear(); renderers.Clear(); outlines.Clear(); occluded.Clear();
+                next.Clear(); renderers.Clear(); lights.Clear(); outlines.Clear(); occluded.Clear();
                 refreshing=false;
             }
         }
     }
     internal static void Clear() {
-        captives.Clear(); views.Clear(); actors.Clear();
+        bridge.Clear(); captives.Clear(); views.Clear(); actors.Clear();
         foreach(var member in sources.Values)member.Detach();
         sources.Clear();
     }

@@ -25,22 +25,31 @@ namespace BridgeCustomizer {
     static readonly List<Renderer> hidden=new List<Renderer>();
     static GameObject group;
     static bool inside;
-    static int choice, lastMask;
-    static float timer;
+    static bool matchCollision;
+    static int choice;
+    static SceneWatch watch;
+    const string CabinArt="VoidshipBridge_RTCabin_StaticForArt";
+    const string Legacy=Outdoor+"_Deafaul_Mechanics";
+    const string Ceremony=Outdoor+"_CoronationCeremony_Mechanics";
     internal static string Status="";
 
     static string AreaName {get{return inside?Indoor:Outdoor;}}
-    static Scene Decoration(int style) {
-        return SceneManager.GetSceneByName(AreaName+"_"+Styles[style]+
-            (inside?"Decoration_Mechanics":"Decorations_Mechanics"));
+    static string DecorationName(int style) {
+        return AreaName+"_"+Styles[style]+(inside?"Decoration_Mechanics":"Decorations_Mechanics");
     }
+    static string[] WatchedScenes() {
+        if(inCabin)return new[]{CabinArt,Main.Native[2],Main.Native[3],Main.Native[4]};
+        return new[]{AreaName+"_Static_ForArt",inside?Indoor+"_Mechanics":Legacy,Ceremony,
+            DecorationName(2),DecorationName(3),DecorationName(4)};
+    }
+
     static void Release() {
-        RestoreCabinCollision();
         ClearExtras();
         foreach(var r in hidden)if(r!=null)r.forceRenderingOff=false;
         hidden.Clear();
         if(group!=null){group.SetActive(false); Object.Destroy(group);}
         group=null;
+        RestoreDecorationCollision();
         foreach(var name in bundles.Keys) {
             try {BundlesLoadService.Instance.UnloadBundle(name);}
             catch(Exception e){Main.Log("Palace bundle release: "+e.Message);}
@@ -48,10 +57,11 @@ namespace BridgeCustomizer {
         bundles.Clear();
     }
     internal static void Clear() {
-        inCabin=false; choice=0; lastMask=-1; timer=0; Status="";
+        if(watch!=null){watch.Stop();watch=null;}
+        inCabin=false; choice=0; Status="";
         Release();
     }
-    internal static void Apply(int desired,int quarters) {
+    internal static void Apply(int desired,int quarters,bool collision) {
         if(choice!=0)Clear();
         if(Game.Instance==null)return;
         var area=Game.Instance.CurrentlyLoadedArea;
@@ -60,20 +70,17 @@ namespace BridgeCustomizer {
         else if(area==null || (area.AssetGuid!=Interior && area.AssetGuid!=Exterior))return;
         if(desired==0)return;
         inside=area.AssetGuid==Interior;
+        matchCollision=!inCabin && collision;
         choice=desired;
-        lastMask=-1;
-        if(inCabin)RefreshCabin(); else Refresh();
+        watch=new SceneWatch(WatchedScenes(),inCabin?(Action)RefreshCabin:Refresh,Clear);
+        watch.Start();
     }
-    // Etudes may stream the original decorations in or out after the main area loads.
-    internal static void Update(float dt) {
-        if(choice==0)return;
+    internal static bool NeedsAnimationUpdate {get{return prisoners!=null && captivePlayback.NeedsUpdate;}}
+    internal static void UpdateAnimations(float dt) {
         if(prisoners!=null)captivePlayback.Update(dt);
-        timer-=dt;
-        if(timer>0)return;
-        timer=1;
-        if(inCabin)RefreshCabin(); else Refresh();
     }
     static void Hide(GameObject root) {
+        if(matchCollision && root.name!="CandleComposite00")HidePalaceCollision(root);
         foreach(var light in root.GetComponentsInChildren<Light>(true)) {
             if(!light.enabled)continue;
             hiddenLights.Add(light);
@@ -88,15 +95,11 @@ namespace BridgeCustomizer {
     static void Refresh() {
         try {
             var art=SceneManager.GetSceneByName(AreaName+"_Static_ForArt");
-            if(!art.isLoaded)return;
-            var mechanics=SceneManager.GetSceneByName(AreaName+"_Mechanics");
-            var legacy=SceneManager.GetSceneByName(Outdoor+"_Deafaul_Mechanics");
+            if(!art.isLoaded){Release();Status="";return;}
+            var defaults=SceneManager.GetSceneByName(inside?Indoor+"_Mechanics":Legacy);
             int mask=0;
-            for(int i=2;i<=4;i++)if(Decoration(i).isLoaded)mask|=1<<i;
-            bool ceremony=SceneManager.GetSceneByName(Outdoor+"_CoronationCeremony_Mechanics").isLoaded;
-            int state=mask|(ceremony?32:0)|(mechanics.isLoaded?64:0)|(legacy.isLoaded?128:0);
-            if(lastMask==state)return;
-            lastMask=state;
+            for(int i=2;i<=4;i++)if(SceneManager.GetSceneByName(DecorationName(i)).isLoaded)mask|=1<<i;
+            bool ceremony=SceneManager.GetSceneByName(Ceremony).isLoaded;
             Release();
             if(ceremony){Status="Palace follows the coronation ceremony.";return;}
             Status="Palace "+(inside?"interior":"exterior")+": "+Titles[choice];
@@ -105,6 +108,7 @@ namespace BridgeCustomizer {
             }
             // Prepare the complete replacement before suppressing any native art.
             int meshCount=0;
+            int collisionCount=0;
             if(inside || choice!=1) {
                 group=new GameObject("BridgeCustomizer palace decor");
                 group.SetActive(false);
@@ -113,18 +117,19 @@ namespace BridgeCustomizer {
                 Build(key);
                 meshCount=group.transform.childCount;
                 if(choice>=2)BuildEffects(key);
+                if(matchCollision && choice>=2)collisionCount=BuildPalaceCollision(key);
             }
             for(int i=2;i<=4;i++)if((mask&(1<<i))!=0) {
-                foreach(var root in Decoration(i).GetRootGameObjects())
+                foreach(var root in SceneManager.GetSceneByName(DecorationName(i)).GetRootGameObjects())
                     if(ArtRoots.Contains(root.name) || root.name=="CandleComposite00")Hide(root);
                     else if(inside && i==3 && choice!=3 && root.name=="Spawners")NativeCrowd.TrackCaptives(root,false);
             }
-            if(inside && mechanics.isLoaded) {
-                foreach(var root in mechanics.GetRootGameObjects())
+            if(inside && defaults.isLoaded) {
+                foreach(var root in defaults.GetRootGameObjects())
                     if(root.name.Trim()=="NoSoulmarkDecor")Hide(root);
             }
-            if(!inside && legacy.isLoaded) {
-                foreach(var root in legacy.GetRootGameObjects())
+            if(!inside && defaults.isLoaded) {
+                foreach(var root in defaults.GetRootGameObjects())
                     if(root.name=="SoulMarks_PalaceElements")Hide(root);
             }
             if(group!=null)group.SetActive(true);
@@ -132,7 +137,9 @@ namespace BridgeCustomizer {
                 try {SpawnPrisoners(art.name);}
                 catch(Exception e){Main.Log("Palace prisoner setup failed: "+e);}
             }
-            Main.Log(Status+" meshes="+meshCount+" hidden="+hidden.Count);
+            if(matchCollision)Status+=" (matching collision)";
+            Main.Log(Status+" meshes="+meshCount+" hidden="+hidden.Count+
+                (matchCollision?" collision added="+collisionCount+" removed="+(hiddenCuts.Count+hiddenSurfaces.Count):""));
         } catch(Exception e) {
             Clear();
             Status="Palace unchanged. See UMM log.";
@@ -150,7 +157,7 @@ namespace BridgeCustomizer {
         return value;
     }
     // Embedded layout contains references and transforms only. Never load a mechanics
-    // scene or copy scripts or spawners. Only quarters include surface meshes.
+    // scene or copy scripts or spawners.
     sealed class Assets {
         internal readonly List<string[]> catalog=new List<string[]>();
         readonly Dictionary<int,Object> loaded=new Dictionary<int,Object>();

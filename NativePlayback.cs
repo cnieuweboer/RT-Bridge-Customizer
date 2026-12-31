@@ -26,14 +26,14 @@ namespace BridgeCustomizer {
     float elapsed;
     int fallback;
     internal int Count {get{return players.Count+queue.Count+fallback;}}
+    // Owlcat ticks launched players. Only pending starts and live clip tracks need us.
+    internal bool NeedsUpdate {get{return queue.Count!=0 || Clips.NeedsUpdate;}}
     internal string Status {get{return label+" scripts launched: "+players.Count+" / "+Count+"    Fallbacks: "+fallback;}}
     internal void Add(AbstractUnitEntity actor,string key,SceneEntitiesState owner) {
         string id;
-        if(!Enabled || !Scripts.Ids.TryGetValue(key,out id)) {
-            Clips.Add(actor,key);
-            return;
-        }
-        queue.Enqueue(new Request{Actor=actor,Key=key,Id=id,Owner=owner});
+        if(!Enabled || !Scripts.Ids.TryGetValue(key,out id))Clips.Add(actor,key);
+        else queue.Enqueue(new Request{Actor=actor,Key=key,Id=id,Owner=owner});
+        Main.SyncPlaybackUpdates();
     }
     // Only the audited spawner scripts can enter here. Reject extra commands
     // introduced by a different game build or a blueprint patch.
@@ -101,6 +101,7 @@ namespace BridgeCustomizer {
         if(state!=null)try {state.Dispose();}catch(Exception e){Main.Log(e.ToString());}
         players.Clear();elapsed=0;fallback=0;
         Clips.Clear();
+        Main.SyncPlaybackUpdates();
     }
  }
 }

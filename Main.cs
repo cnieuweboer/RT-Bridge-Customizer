@@ -17,6 +17,8 @@ using UMM = UnityModManagerNet.UnityModManager;
 namespace BridgeCustomizer {
  public class Settings : UMM.ModSettings {
     public bool OriginalScripts=true;
+    public bool HideBridgeInteractions=false;
+    public bool PalaceCollision=false;
     public int Theme = 0, CabinTheme = 0, CeilingFlags = 0, PalaceTheme = 0, Throne = 0;
     public bool Lighting = true, Crowd = true, Music = false, Animate = true;
     public override void Save(UMM.ModEntry mod) { Save(this,mod); }
@@ -37,20 +39,23 @@ namespace BridgeCustomizer {
     static readonly string[] Keys = {"","","Faith","Chaos","Hope"};
     static readonly string[] Tracks = {"","Hub","FaithHubSoulmark","ChaosSoulmark","HopeHubSoulmark"};
     internal static readonly string[] Native = {"","","VoidshipBridge_SoulMarkFate_Mechanics","VoidshipBridge_SoulMarkChaos_Mechanics","VoidshipBridge_SoulMarkHope_Mechanics"};
-    static readonly FieldInfo Overrides=AccessTools.Field(typeof(BlueprintAreaPart),"m_SceneOverrides");
+    static FieldInfo Overrides;
     static Settings prefs;
     static readonly NativePlayback bridgePlayback=new NativePlayback("Bridge");
     static int theme,flags,throne,cabin;
-    static bool regularBridge;
+    static bool regularBridge,artReady,interactionsReady;
     static string throneStatus="";
-    static bool lighting,crowd,music,animate;
+    static bool lighting,crowd,music,animate,hideInteractions;
+    internal static int InteractionOverride {get{return regularBridge && artReady && interactionsReady && hideInteractions ? theme : 0;}}
     static string saveError="";
     static UMM.ModEntry entry;
     static SceneEntitiesState temporary;
+    static SceneWatch crowdWatch;
+    static int temporaryArt;
     static IDisposable subscription;
     sealed class BridgeEvents : IAreaHandler {
         public void OnAreaBeginUnloading() { Clear(); }
-        public void OnAreaDidLoad() { Palace.Apply(prefs.PalaceTheme,cabin); Populate(); }
+        public void OnAreaDidLoad() { Palace.Apply(prefs.PalaceTheme,cabin,prefs.PalaceCollision); Populate(); }
     }
     static string status="Waiting for bridge";
     internal static void Log(string text) {entry.Logger.Log(text);}
@@ -61,24 +66,56 @@ namespace BridgeCustomizer {
         if(prefs.CeilingFlags<0 || prefs.CeilingFlags>=Flags.Titles.Length)prefs.CeilingFlags=0;
         if(prefs.Throne<0 || prefs.Throne>=Thrones.Length)prefs.Throne=0;
         if(prefs.PalaceTheme<0 || prefs.PalaceTheme>=Titles.Length)prefs.PalaceTheme=0;
-        ApplySelection();
-        mod.OnGUI=Draw;
-        var h=new Harmony("local.rogue.trader.bridgecustomizer");
-        try {
-            if(Overrides==null) throw new MissingFieldException("m_SceneOverrides");
-            h.Patch(AccessTools.PropertyGetter(typeof(BlueprintAreaPart),"StaticScene"),postfix:Patch("Art"));
-            h.Patch(AccessTools.PropertyGetter(typeof(BlueprintAreaPart),"LightScene"),postfix:Patch("Light"));
+        // Only area selection and cleanup are shared by all features.
+        if(!InstallGroup("area",h=>{
             var load=AccessTools.Method(typeof(Game),"LoadArea",new Type[]{
                 typeof(BlueprintArea),typeof(BlueprintAreaEnterPoint),typeof(AutoSaveMode),typeof(SaveInfo),typeof(Action)});
-            if(load==null) throw new MissingMethodException("Game.LoadArea");
+            if(load==null)throw new MissingMethodException("Game.LoadArea");
             h.Patch(load,prefix:Patch("BeforeLoad"));
-            h.Patch(AccessTools.Method(typeof(DlcVisualSwitch),"Start"),postfix:Patch("SelectThrone"));
-            h.Patch(AccessTools.Method(AccessTools.TypeByName("Kingmaker.Visual.Sound.MusicStateHandler"),"HandleUpdateArea"),transpiler:Patch("MusicIL"));
-            NativeCrowd.Install(h);
             subscription=EventBus.Subscribe((object)new BridgeEvents());
-            mod.OnUpdate=Update;
-            Log("Loaded "+Titles[theme]); return true;
-        } catch(Exception e) { if(subscription!=null)subscription.Dispose(); h.UnpatchAll(h.Id); Log(e.ToString()); return false; }
+        }))return false;
+        artReady=InstallGroup("scenery",h=>{
+            Overrides=AccessTools.Field(typeof(BlueprintAreaPart),"m_SceneOverrides");
+            if(Overrides==null)throw new MissingFieldException("m_SceneOverrides");
+            h.Patch(AccessTools.PropertyGetter(typeof(BlueprintAreaPart),"StaticScene"),postfix:Patch("Art"));
+        });
+        if(artReady) {
+            InstallGroup("lighting",h=>h.Patch(AccessTools.PropertyGetter(typeof(BlueprintAreaPart),"LightScene"),postfix:Patch("Light")));
+            InstallGroup("music",h=>h.Patch(AccessTools.Method(AccessTools.TypeByName("Kingmaker.Visual.Sound.MusicStateHandler"),
+                "HandleUpdateArea",Type.EmptyTypes),transpiler:Patch("MusicIL")));
+            interactionsReady=InstallGroup("interactions",BridgeInteractions.Install);
+        }
+        InstallGroup("throne",h=>h.Patch(AccessTools.Method(typeof(DlcVisualSwitch),"Start",Type.EmptyTypes),postfix:Patch("SelectThrone")));
+        if(InstallGroup("crowd",NativeCrowd.Install)) {
+            InstallGroup("belt",NativeCrowd.InstallBelt);
+            InstallGroup("censer",NativeCrowd.InstallCenser);
+        }
+        ApplySelection();
+        mod.OnGUI=Draw;
+        Log("Loaded "+Titles[theme]+". Registered patch groups: "+string.Join(", ",activeGroups.ToArray()));
+        return true;
+    }
+    static readonly List<string> activeGroups=new List<string>();
+    static readonly List<string> warnings=new List<string>();
+    internal static void WarnOnce(string warning) {
+        if(warnings.Contains(warning))return;
+        warnings.Add(warning);
+        Log(warning);
+    }
+    static bool InstallGroup(string name,Action<Harmony> install) {
+        var h=new Harmony("local.rogue.trader.bridgecustomizer."+name);
+        try {
+            install(h);
+            activeGroups.Add(name);
+            return true;
+        } catch(Exception error) {
+            if(name=="area" && subscription!=null){subscription.Dispose();subscription=null;}
+            try {h.UnpatchAll(h.Id);}
+            catch(Exception cleanup){Log("Could not roll back "+name+": "+cleanup);}
+            WarnOnce("Unavailable patch group: "+name+". See the UMM log.");
+            Log(error.ToString());
+            return false;
+        }
     }
     static HarmonyMethod Patch(string name) {return new HarmonyMethod(AccessTools.Method(typeof(Main),name));}
     // The full area load is shared by save loads and ordinary travel.
@@ -113,21 +150,35 @@ namespace BridgeCustomizer {
     }
     static void ApplySelection() {
         cabin=prefs.CabinTheme; throne=prefs.Throne;
-        flags=prefs.CeilingFlags; theme=prefs.Theme; lighting=prefs.Lighting; crowd=prefs.Crowd;
-        music=prefs.Music; animate=prefs.Animate;
+        flags=prefs.CeilingFlags; theme=artReady?prefs.Theme:0; lighting=prefs.Lighting; crowd=prefs.Crowd;
+        music=prefs.Music; animate=prefs.Animate; hideInteractions=prefs.HideBridgeInteractions;
         bridgePlayback.Enabled=prefs.OriginalScripts;
     }
     static bool Pending() {
-        return cabin!=prefs.CabinTheme || throne!=prefs.Throne || flags!=prefs.CeilingFlags || theme!=prefs.Theme || lighting!=prefs.Lighting || crowd!=prefs.Crowd ||
-            music!=prefs.Music || animate!=prefs.Animate || bridgePlayback.Enabled!=prefs.OriginalScripts;
+        return cabin!=prefs.CabinTheme || throne!=prefs.Throne || flags!=prefs.CeilingFlags || (artReady && theme!=prefs.Theme) || lighting!=prefs.Lighting || crowd!=prefs.Crowd ||
+            music!=prefs.Music || animate!=prefs.Animate || hideInteractions!=prefs.HideBridgeInteractions || bridgePlayback.Enabled!=prefs.OriginalScripts;
+    }
+    // The bridge and quarters can start and stop independently, including
+    // when a late scene event replaces the quarters after the bridge loads.
+    static bool updatingPlayback;
+    internal static void SyncPlaybackUpdates() {
+        bool needed=bridgePlayback.NeedsUpdate || Palace.NeedsAnimationUpdate;
+        if(needed==updatingPlayback)return;
+        if(needed)entry.OnUpdate+=Update;
+        else entry.OnUpdate-=Update;
+        updatingPlayback=needed;
     }
     static void Update(UMM.ModEntry mod,float dt) {
-        Palace.Update(dt);
-        if(theme>=2 && crowd && animate)bridgePlayback.Update(dt);
+        try {
+            if(Palace.NeedsAnimationUpdate)Palace.UpdateAnimations(dt);
+            if(bridgePlayback.NeedsUpdate)bridgePlayback.Update(dt);
+        } finally {SyncPlaybackUpdates();}
     }
     static void Draw(UMM.ModEntry mod) {
         GUILayout.Label("Bridge theme");
         int selected=GUILayout.SelectionGrid(prefs.Theme,Titles,5);
+        bool hide=GUILayout.Toggle(prefs.HideBridgeInteractions,"Hide replaced bridge interactions and their collision (experimental)");
+        if(hide)GUILayout.Label("Warning: This can hide the altar skill check and inspection prompts. Turn off and reload if needed.");
         GUILayout.Label("Captain's quarters theme (experimental)");
         int quarters=GUILayout.SelectionGrid(prefs.CabinTheme,Titles,5);
         GUILayout.Label("Large ceiling flags (experimental) - Automatic follows the bridge theme");
@@ -142,10 +193,14 @@ namespace BridgeCustomizer {
         GUILayout.Space(10);
         GUILayout.Label("Dargonus palace theme (experimental) - interior and exterior");
         int palace=GUILayout.SelectionGrid(prefs.PalaceTheme,Titles,5);
+        bool collision=GUILayout.Toggle(prefs.PalaceCollision,"Match palace collision to theme (experimental)");
+        if(collision)GUILayout.Label("New obstacles may block party or quest movement. Turn off and reload if a route is blocked.");
         if(palace>=0 && palace<Titles.Length && selected>=0 && selected<Titles.Length && banners>=0 && banners<Flags.Titles.Length &&
            quarters>=0 && quarters<Titles.Length && seat>=0 && seat<Thrones.Length &&
            (quarters!=prefs.CabinTheme || seat!=prefs.Throne || palace!=prefs.PalaceTheme || banners!=prefs.CeilingFlags || selected!=prefs.Theme || lights!=prefs.Lighting ||
-           extras!=prefs.Crowd || motion!=prefs.Animate || scripts!=prefs.OriginalScripts || audio!=prefs.Music)) {
+           collision!=prefs.PalaceCollision || hide!=prefs.HideBridgeInteractions || extras!=prefs.Crowd || motion!=prefs.Animate || scripts!=prefs.OriginalScripts || audio!=prefs.Music)) {
+            prefs.PalaceCollision=collision;
+            prefs.HideBridgeInteractions=hide;
             prefs.CabinTheme=quarters; prefs.Throne=seat; prefs.PalaceTheme=palace; prefs.CeilingFlags=banners; prefs.Theme=selected; prefs.Lighting=lights; prefs.Crowd=extras;
             prefs.Animate=motion; prefs.OriginalScripts=scripts; prefs.Music=audio;
             try {prefs.Save(mod); saveError="";}
@@ -154,6 +209,7 @@ namespace BridgeCustomizer {
         GUILayout.Label("Changes save automatically. Reload a save or re-enter the relevant area to apply.");
         if(Palace.Status.Length>0)GUILayout.Label(Palace.Status);
         if(Palace.PrisonerStatus.Length>0)GUILayout.Label(Palace.PrisonerStatus);
+        foreach(var warning in warnings)GUILayout.Label(warning);
         if(saveError.Length!=0)GUILayout.Label(saveError);
         if(Pending())GUILayout.Label("Next bridge load: "+Titles[prefs.Theme]+" / quarters "+Titles[prefs.CabinTheme]+" / flags "+Flags.Titles[prefs.CeilingFlags]+" / throne "+Thrones[prefs.Throne]+
             "\nCurrent settings: "+Titles[theme]+" / quarters "+Titles[cabin]+" / flags "+Flags.Titles[flags]+" / throne "+Thrones[throne]);
@@ -184,14 +240,44 @@ namespace BridgeCustomizer {
     }
     // Only substitute the value going to Wwise inside the area music handler.
     static IEnumerable<CodeInstruction> MusicIL(IEnumerable<CodeInstruction> code) {
-        foreach(var op in code) {
-            var target=op.operand as MethodInfo;
-            if(op.opcode==OpCodes.Call && target!=null && target.Name=="SetState" &&
-               target.DeclaringType.Name=="AkSoundEngine" && target.GetParameters().Length==2 &&
-               target.GetParameters()[1].ParameterType==typeof(string))
-                yield return new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(Main),"Track"));
-            yield return op;
+        var ops=new List<CodeInstruction>(code);
+        var sites=new List<int>();
+        int calls=0;
+        for(int i=0;i<ops.Count;i++) {
+            var method=ops[i].operand as MethodInfo;
+            if(ops[i].opcode!=OpCodes.Call || method==null || !method.IsStatic || method.Name!="SetState" ||
+               method.DeclaringType==null || method.DeclaringType.FullName!="AkSoundEngine")continue;
+            var parameters=method.GetParameters();
+            if(parameters.Length!=2 || parameters[0].ParameterType!=typeof(string) ||
+               parameters[1].ParameterType!=typeof(string))continue;
+            calls++;
+            if(IsMusicSetting(ops,i,sites.Count))sites.Add(i);
         }
+        // Three MusicSettingType branches, plus four combat/story calls that
+        // must never be redirected. Validate the entire input before editing.
+        if(calls!=7 || sites.Count!=3) {
+            WarnOnce("Music handler changed. Leaving the game's music selection intact.");
+            return ops;
+        }
+        var filter=AccessTools.Method(typeof(Main),"Track");
+        for(int i=sites.Count-1;i>=0;i--)ops.Insert(sites[i],new CodeInstruction(OpCodes.Call,filter));
+        return ops;
+    }
+    static bool IsMusicSetting(List<CodeInstruction> ops,int i,int branch) {
+        if(i<5 || i+1>=ops.Count || branch>2 || ops[i+1].opcode!=OpCodes.Pop)return false;
+        var guard=ops[i-5].opcode;
+        if(guard!=OpCodes.Brfalse && guard!=OpCodes.Brfalse_S)return false;
+        if(ops[i-4].opcode!=OpCodes.Ldstr || !Equals(ops[i-4].operand,"MusicSettingType"))return false;
+        var source=ops[i-2].operand as FieldInfo;
+        var value=ops[i-1].operand as FieldInfo;
+        var load=branch==0?OpCodes.Ldarg_0:branch==1?OpCodes.Ldloc_1:OpCodes.Ldloc_0;
+        if(ops[i-3].opcode!=load || ops[i-2].opcode!=OpCodes.Ldfld || source==null ||
+           source.Name!=(branch==0?"m_OverrideMusicSetting":"MusicSetting") ||
+           ops[i-1].opcode!=OpCodes.Ldfld || value==null || value.Name!="Value" ||
+           value.FieldType!=typeof(string) || !value.DeclaringType.IsAssignableFrom(source.FieldType))return false;
+        // Refuse to split a branch target or an exception region.
+        for(int j=i-3;j<=i;j++)if(ops[j].labels.Count!=0 || ops[j].blocks.Count!=0)return false;
+        return true;
     }
     static string Track(string original) {
         if(theme==0 || !music)return original;
@@ -225,44 +311,66 @@ namespace BridgeCustomizer {
     }
     static void Clear() {
         status="Waiting for bridge";
+        BridgeInteractions.Clear();
         Palace.Clear();
         ClearDecals();
         Flags.Clear();
-        bridgePlayback.Clear();
+        StopCrowd();
         NativeCrowd.Clear();
-        var old=temporary; temporary=null;
+    }
+    static void ReleaseTemporary() {
+        bridgePlayback.Clear();
+        var old=temporary; temporary=null; temporaryArt=0;
         if(old!=null) try {old.Dispose();}catch(Exception e){Log(e.ToString());}
     }
+    static void StopCrowd() {
+        if(crowdWatch!=null){crowdWatch.Stop();crowdWatch=null;}
+        ReleaseTemporary();
+        NativeCrowd.ClearBridge();
+    }
+    static string ExpectedArt {get{return theme==1?"VoidshipBridge_Static":"VoidshipBridge_"+Keys[theme]+"_StaticForArt";}}
     static void Populate() {
         if(theme==0 && flags==0)return;
         try {
             var game=Game.Instance;
-            if(game==null || !IsBridge(game.CurrentlyLoadedArea) || temporary!=null)return;
+            if(game==null || !IsBridge(game.CurrentlyLoadedArea) || crowdWatch!=null)return;
             if(flags!=0)Flags.Apply(flags);
             if(theme==3)RestoreDecals();
             if(theme==0)return;
             status="Active bridge: "+Titles[theme];
-            if(!crowd)return;
-            if(theme>=2 && SceneManager.GetSceneByName(Native[theme]).isLoaded) {
-                status="Using native crowd"; Log(status); return;
-            }
-            var scene=game.CurrentlyLoadedArea.StaticScene;
-            if(scene==null || !SceneManager.GetSceneByName(scene.SceneName).isLoaded)return;
-            if(theme==1 && scene.SceneName!="VoidshipBridge_Static")return;
-            if(theme>=2 && scene.SceneName!="VoidshipBridge_"+Keys[theme]+"_StaticForArt")return;
-            for(int i=2;i<Native.Length;i++) {
-                var native=SceneManager.GetSceneByName(Native[i]);
-                if(i==theme || !native.isLoaded)continue;
-                NativeCrowd.Track(native);
-            }
-            if(theme==1)return;
-
-            var spots=theme==2?Crowds.fate:theme==3?Crowds.chaos:Crowds.hope;
-            // Deliberately detached from AreaPersistentState and Player.CrossSceneState.
-            temporary=new SceneEntitiesState(scene.SceneName) { SkipSerialize=true };
-            int count=0;
-            foreach(var spot in spots) {
-                try {
+            if(InteractionOverride!=0)BridgeInteractions.Apply();
+            if(!crowd || !NativeCrowd.Ready)return;
+            crowdWatch=new SceneWatch(new[]{ExpectedArt,Native[2],Native[3],Native[4]},RefreshCrowd,StopCrowd);
+            crowdWatch.Start();
+        } catch(Exception e) {StopCrowd();status="Crowd interrupted. See UMM log.";Log(e.ToString());}
+    }
+    // A native conviction scene can arrive, disappear or be replaced without
+    // an area transition. Keep the existing temporary actors when still valid.
+    static void RefreshCrowd() {
+        NativeCrowd.ClearBridge();
+        var game=Game.Instance;
+        if(game==null || !IsBridge(game.CurrentlyLoadedArea)){StopCrowd();return;}
+        var scene=game.CurrentlyLoadedArea.StaticScene;
+        var art=SceneManager.GetSceneByName(ExpectedArt);
+        if(scene==null || scene.SceneName!=ExpectedArt || !art.isLoaded) {
+            ReleaseTemporary();status="Waiting for bridge scenery";return;
+        }
+        bool matching=theme>=2 && SceneManager.GetSceneByName(Native[theme]).isLoaded;
+        if(temporary!=null && (matching || temporaryArt!=art.handle))ReleaseTemporary();
+        for(int i=2;i<Native.Length;i++) {
+            var native=SceneManager.GetSceneByName(Native[i]);
+            if(i!=theme && native.isLoaded)NativeCrowd.Track(native);
+        }
+        if(matching){status="Using native crowd";Log(status);return;}
+        if(theme==1){status="Active bridge: "+Titles[theme];return;}
+        if(temporary!=null)return;
+        temporaryArt=art.handle;
+        var spots=theme==2?Crowds.fate:theme==3?Crowds.chaos:Crowds.hope;
+        // Deliberately detached from AreaPersistentState and Player.CrossSceneState.
+        temporary=new SceneEntitiesState(scene.SceneName) { SkipSerialize=true };
+        int count=0;
+        foreach(var spot in spots) {
+            try {
                 var bp=ResourcesLibrary.TryGetBlueprint<BlueprintUnit>(spot.Id);
                 if(bp==null)continue;
                 var unit=game.EntitySpawner.SpawnLightweightUnit(bp,spot.Point,Quaternion.Euler(0,spot.Yaw,0),temporary,null);
@@ -270,10 +378,9 @@ namespace BridgeCustomizer {
                     count++;
                     if(animate) bridgePlayback.Add(unit,spot.Routine,temporary);
                 }
-                } catch(Exception error) {Log("Skipped "+spot.Id+"  "+error.Message);}
-            }
-            status="Ambient characters requested: "+count+" / "+spots.Length; Log(status);
-        } catch(Exception e) {status="Crowd interrupted. See UMM log.";Log(e.ToString());}
+            } catch(Exception error) {Log("Skipped "+spot.Id+"  "+error.Message);}
+        }
+        status="Ambient characters requested: "+count+" / "+spots.Length; Log(status);
     }
  }
 }

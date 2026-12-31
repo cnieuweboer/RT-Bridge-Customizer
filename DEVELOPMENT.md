@@ -1,0 +1,44 @@
+# Bridge Customizer maintenance guide
+
+## Behaviour to preserve
+
+Keep the player's story and save intact. Select presentation at area load without writing conviction points, flags, etudes or blueprint files. Automatic follows the game. Changed settings take effect on reload or reentry. Prefer native actors and routines when they can run without changing gameplay.
+
+- Limit bridge overrides to the regular bridge (`255859109cec4a042ade1613d80b25a4`). Keep banners, DLC-aware throne selection and quarters independent. Shared bridge mechanics do not authorize changing quarters interactions.
+- Apply one palace theme to both peaceful Dargonus locations. Keep siege and coronation scenes outside the override.
+- Preserve access to native bridge interactions by default. Hiding them can prevent prayer or inspection. Palace collision matching is separately opt-in because changed walkable space can affect scripted paths. Keep quarters decoration collision where supported.
+- Track only known ambient spawners. Leave quest actors alone. Temporary actors must stay out of saves. Dispose their playback before releasing them.
+
+## Event ownership
+
+`Main.cs` snapshots options before area selection. The area handler sets up overrides and clears them on exit. `SceneWatch.cs` coalesces relevant Unity events until the next frame, then compares scene handles. An unloaded scene can lose its name. A replacement can reuse its name. Stop the old watcher before cleanup so pending callbacks cannot rebuild a previous area.
+
+The bridge watches the requested art and all three native conviction mechanics scenes while crowd matching is active. Wait for the correct art. Hide differing native groups even when a matching group is also present. Release temporary actors when matching natives arrive or the art handle changes. Keep them through unrelated changes to avoid restarting animations. Default scenery needs no temporary crowd. Clear bridge tracking separately from quarters and palace captives.
+
+`NativeCrowd.cs` tracks spawn, view attachment, rebuilds and equipment changes. Restore state on detach before a view is reused. Skipping the hidden censer decorator prevents a moving light that disabling renderers alone left on the floor. Keep renderer suppression for rebuilt props. Pointer selection, name labels and visuals are separate paths. Similarly, hiding the altar prompt and collision alone left the prayer click active. See [the patch inventory](COMPATIBILITY.md) for all targets.
+
+`NativePlayback.cs` starts queued scripts in small batches. Owlcat drives running scripts. Register the update callback only for pending startup or active fallback clips. One Heretical routine changes combat mode and must use clips. Avoid general scene or actor polling.
+
+## Patch boundaries and version checks
+
+`Main.InstallGroup` gives each group its own Harmony owner under `local.rogue.trader.bridgecustomizer.`. Roll back by that full ID only. The required `area` group handles load and lifecycle registration. Bridge `scenery` gates `lighting`, `music` and `interactions`. The `throne` group is independent. The `crowd` group gates actor management across locations and enables the separate `belt` and `censer` optimizations. Keep saved preferences intact when a dependency fails.
+
+For game build 1.7.2.2639 the following checks use the installed managed assemblies as evidence. Reinspect the incoming Harmony instructions after updates or conflicts. Validate the entire pattern before emitting edits. On mismatch return the input intact and warn once per feature.
+
+- In `MusicStateHandler.HandleUpdateArea`, seven string-based Wwise calls include three area selections. Check the surrounding branches and insert exactly three filters. Preserve the other four calls. Never redirect every SetState call.
+- In `UnitViewHandsEquipment.UpdateBeltPrefabs`, require a single forbid-field read in the peaceful, forbidden and cutscene checks. The three true branches converge on the same cleanup instruction. Harmony can give that instruction three different labels. Resolve destinations before comparing. Insert one filter and leave Owlcat's cleanup intact.
+
+## Build and regression checklist
+
+Run `./Build.ps1 -GameDir '<game root>'` in Windows PowerShell with the current game and Unity Mod Manager installed. Supply `-UMM` if needed. The script embeds the layout resources and stages the DLL, Info.json, README and compatibility notes under `build/BridgeCustomizer`. Keep this guide in source control. Back up the installed folder with the game closed and preserve Settings.xml.
+
+| Exercise | Expected result |
+|---|---|
+| Inspect both transpilers with Harmony's original instructions. Remove or duplicate the target, redirect a branch or alter the surrounding checks. Run each mismatch twice. | Original inputs get three music filters and one belt filter. Altered inputs retain their original instructions and log one warning per feature. |
+| In an isolated harness patch two methods under different owners. Throw after installing the second group's first patch. | The first patch still runs. The failed group's patch disappears. In game check the panel and UMM log for degraded features. |
+| Enter with forced art delayed. Load differing and matching native scenes together, unload the match, then replace art under the same name. Exit with a refresh pending. | No duplicates, missing replacements or callbacks after exit. Quarters captives survive bridge-only refresh. Automatic and disabled crowd matching skip the watcher. Idle frames perform no scene lookups. |
+| Override a native Dogmatic bridge. Highlight and click through missionaries, then test the altar with hiding off and on. Reload Automatic. | No hidden props, moving light, names or NPC clicks. Only the enabled interaction override removes altar collision, pointer and prayer. Native behaviour returns on reload. |
+| Visit quarters and both peaceful palace areas. Toggle collision across reloads, check prisoners and effects, then enter a story variant. | Decorations and routes match the options. No stale obstacles or extra actors persist. Story scenes remain untouched. |
+| Pause during actor startup, resume, leave and reload. Check the UMM callback after startup and on exit. | Native routines continue without an idle update callback. Fallback clips retain updates while needed. No temporary actors accumulate in the save. |
+
+Offline checks establish patch structure and simulated lifecycle behaviour. Verify rendering, music, navigation and scene timing in a running game before release.

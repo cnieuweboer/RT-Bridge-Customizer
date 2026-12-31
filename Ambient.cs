@@ -25,6 +25,7 @@ namespace BridgeCustomizer {
     float elapsed;
     bool reported;
     internal int Count { get {return actors.Count;} }
+    internal bool NeedsUpdate {get{return actors.Count>failed;}}
     internal string Status {get {return "Clip playback started: "+started+" / "+Count+"    Errors: "+failed;}}
     static float Range(float a,float b) {return a+(float)random.NextDouble()*(b-a);}
     internal void Add(AbstractUnitEntity unit,string key) { actors.Add(new Performer(this,unit,key)); }

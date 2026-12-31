@@ -1,8 +1,52 @@
-# Bridge Customizer 0.8.3
+# Bridge Customizer 0.10.1
 
-Single-player preview for Rogue Trader 1.7.2.2549 on Windows with Unity Mod Manager. No game assets are bundled.
+Single-player preview for Rogue Trader 1.7.2.2639 on Windows with Unity Mod Manager. No game assets are bundled. See [compatibility notes](COMPATIBILITY.md).
 
-## What's new in 0.8.3
+## What's new in 0.10.1
+
+The bridge now adjusts its crowd when the game's own conviction NPCs load or unload after you enter. A matching native crowd takes priority over temporary actors.
+
+If a game update or another mod prevents an optional feature from loading, unrelated features can keep working. Check the Unity Mod Manager panel for warnings. The music and belt filters now check the game's code before applying changes.
+
+## Changes in 0.10.0
+
+**Match palace collision to theme** is a new optional checkbox below the Dargonus palace theme. It applies to both the peaceful interior and exterior. Reload a save or reenter the palace after changing it.
+
+## Changes in 0.9.2
+
+The pointer now skips hidden native NPCs on the bridge, in the captain's quarters and at the palace. Clicking through one can select the ground or a visible target behind it. This follows NPC visibility independently of the bridge interaction option.
+
+## Changes in 0.9.1
+
+The bridge interaction option now excludes hidden markers from pointer selection and direct clicks. This addresses the hand cursor and prayer action left behind by the hidden Dogmatic altar.
+
+## Changes in 0.9.0
+
+**Hide replaced bridge interactions and their collision** is an experimental option under Bridge theme. It defaults to off. Enable it and reload the bridge to hide inspection prompts from the original conviction, including their click targets and the center obstacle. On a Dogmatic bridge this also hides the altar skill check. The setting works independently of ambient characters. Automatic and a matching native theme keep their interactions.
+
+**Warning** — You may miss a skill check or an interaction needed during an event. Turn the option off and reload to restore access. The override does not unlock the selected theme's interactions. It leaves the captain's quarters, palace, unrelated cover and quest objects outside the targeted groups alone.
+
+## Changes in 0.8.8
+
+Hidden background NPCs now skip belt models such as grenades when the game refreshes their equipment. The mod still hides models that appeared before it identified the NPC. Inventory and usable items are unchanged.
+
+## Changes in 0.8.7
+
+When an override hides a native Dogmatic priest, the mod now prevents the priest's animation from bringing back the swinging censer and its pool of light. Visible priests keep their censers.
+
+## Changes in 0.8.6
+
+When a theme override hides native background characters, the mod also hides their overhead labels during Highlight Objects and disables lights attached to their models and equipment. This applies to the bridge, captain's quarters and Dargonus palace.
+
+## Changes in 0.8.5
+
+Bridge Customizer registers its per-frame callback only while starting NPC scripts or playing animation clips itself. Once the game takes over all active scripts, the callback is removed. New arrivals can restart it as needed.
+
+## Changes in 0.8.4
+
+The palace and captain's quarters now refresh their decorations when relevant scenes load or unload. This removes the once-per-second scene checks. Animation playback and script timing are unchanged.
+
+## Changes in 0.8.3
 
 The captain's quarters theme now controls all three Heretical captives independently of the bridge crowd. Hiding them or the three Dargonus palace prisoners also suppresses outlines and equipment attached after loading. Both locations use the same event-driven visibility handling as the bridge.
 
@@ -26,7 +70,7 @@ Choose the throne independently of the bridge theme and ceiling flags. The selec
 
 The two models share the game's rotating pivot and interaction controls. The setting does not change DLC activation or story progress.
 
-## Dargonus palace (experimental in 0.6.2)
+## Dargonus palace (experimental)
 
 The Dogmatic exterior override now keeps the six affected flagpoles rigid and applies wind animation to their banners.
 
@@ -34,7 +78,9 @@ One independent setting controls the peaceful palace interior and exterior. Sele
 
 The palace override includes lights, candles, particle effects and animated props from the installed game. The Heretical interior also adds three temporary prisoners in two cages. They use the original fear routines and fall back to animation playback if a routine cannot start. These actors are independent of the bridge crowd settings. The mod skips replacement when the matching palace is already present.
 
-The override leaves dialogue, music, collision and navigation alone. Lighting and animated effects may differ from a naturally unlocked palace. Characters may walk through decorative objects or encounter invisible obstacles.
+**Match palace collision to theme** defaults to off. With it off, movement follows the original palace layout. You may walk through added decorations or encounter invisible obstacles. With it on, the mod removes collision and pathfinding obstacles from replaced decorations and adds those of the selected theme. Default clears the replaced conviction obstacles. Automatic and a matching native theme keep the game's collision. Dialogue, music and quest triggers remain under game control.
+
+**Warning** — New obstacles can block scripted movement or leave a party member standing inside a prop. Turn the option off and reload if a route is blocked.
 
 ## Heretical bridge
 
@@ -52,7 +98,7 @@ The override leaves wall banners and smaller decorations in place. Default and I
 
 ## Updating
 
-Close Rogue Trader and replace BridgeCustomizer.dll, Info.json and README.md in the existing mod folder. Keep Settings.xml. Start the game once after updating. Existing settings are preserved.
+Close Rogue Trader and replace BridgeCustomizer.dll, Info.json, README.md and COMPATIBILITY.md in the existing mod folder. Keep Settings.xml. Start the game once after updating. Existing settings are preserved.
 
 ## Change themes
 

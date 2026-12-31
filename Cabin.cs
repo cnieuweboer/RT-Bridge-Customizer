@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Pathfinding;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -9,32 +8,6 @@ namespace BridgeCustomizer {
  // decoration lifetime and asset cache because those areas never coexist.
  internal static partial class Palace {
     static bool inCabin;
-    static readonly List<NavmeshCut> hiddenCuts=new List<NavmeshCut>();
-    static readonly List<MeshCollider> hiddenSurfaces=new List<MeshCollider>();
-    static readonly int[] cabinScenes=new int[5];
-
-    static void RestoreCabinCollision() {
-        foreach(var c in hiddenCuts)if(c!=null)c.enabled=true;
-        foreach(var c in hiddenSurfaces)if(c!=null)c.enabled=true;
-        hiddenCuts.Clear();
-        hiddenSurfaces.Clear();
-    }
-
-    // Only the active rectangular cuts authored for these decorations.
-    // Configure them before the parent is activated and registered with A*.
-    static void AddCabinCut(string[] r) {
-        var t=Child("Cabin obstacle",group.transform);
-        Pose(t,r,2);
-        var cut=t.gameObject.AddComponent<NavmeshCut>();
-        cut.type=NavmeshCut.MeshType.Rectangle;
-        cut.rectangleSize=new Vector2(Number(r,12),Number(r,13));
-        cut.height=Number(r,14);
-        cut.center=Vec(r,15);
-        cut.useRotationAndScale=r[18]=="1";
-        cut.cutsAddedGeom=true;
-        cut.isDual=false;
-    }
-
     // The Iconoclast root also includes bridge cover. Cabin decorations
     // are at world X 107..148, well separated from the bridge at -23..21.
     static bool CabinProp(Component c) {
@@ -80,24 +53,11 @@ namespace BridgeCustomizer {
 
     static void RefreshCabin() {
         try {
-            var art=SceneManager.GetSceneByName("VoidshipBridge_RTCabin_StaticForArt");
-            if(!art.isLoaded) {
-                if(lastMask!=-1){Release();lastMask=-1;Status="";}
-                return;
-            }
+            var art=SceneManager.GetSceneByName(CabinArt);
+            if(!art.isLoaded){Release();Status="";return;}
             int mask=0;
-            bool changed=cabinScenes[0]!=art.handle;
-            cabinScenes[0]=art.handle;
-            for(int i=2;i<=4;i++) {
-                var scene=SceneManager.GetSceneByName(Main.Native[i]);
-                int handle=scene.isLoaded?scene.handle:0;
-                if(scene.isLoaded)mask|=1<<i;
-                if(cabinScenes[i]!=handle)changed=true;
-                cabinScenes[i]=handle;
-            }
-            if(!changed && mask==lastMask)return;
+            for(int i=2;i<=4;i++)if(SceneManager.GetSceneByName(Main.Native[i]).isLoaded)mask|=1<<i;
             Release();
-            lastMask=mask;
             Status="Captain's quarters: "+Titles[choice];
             bool native=choice==1?mask==0:(mask & (1<<choice))!=0;
             if(native)Status+=" (native)";
