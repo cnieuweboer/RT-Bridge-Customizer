@@ -23,7 +23,19 @@ The bridge watches the requested art and all three native conviction mechanics s
 
 In 1.7.2.2639, `SoulMark_Chaos_Bridge_AreaMechanics` unhides `Light_Chaos_Decorations_Bridge` at rank III and hides it for the later layout. The mechanics and full art scenes contain the same central cage mesh at (0, 0, -25). Suppress the early group even for forced Heretical. Its props, cages, banner and emblem contain 139 renderers, plus one separate stage-one post-processing volume. Include inactive descendants for later activation. Disabling the root would also affect gameplay and collision.
 
-With an early Heretical save, test each forced theme with crowd matching and interaction hiding off. Only forced Heretical should show the full layout's cage. Check late mechanics loads, art replacement and return to Automatic. Verify original visibility and grading return and the quarters stay independent.
+Ship selectors retain saved value 3 for Full and use 5 for Early. Map both to mechanics index 3 for crowds, interactions and captives. Early uses the base art and base light scene. B5 references 139 mesh placements in EarlyBridgeLayout.txt and the 47 active settings of the original stage-one volume on layer 2. Keep the bridge bundle cache separate from cabin refreshes. The early music state is LightChaosHubSoulmark. Full uses ChaosSoulmark. Leave environmental audio to the game.
+
+CB rows are the quarters base (121 visuals, four surfaces and four cuts). CH rows add 22 visuals, 12 surfaces, 12 cuts, 34 lights and 264 particle systems. C3 reads both. When native Chaos mechanics are present keep the base and captives, suppress the native late group and only reconstruct CH for Full.
+
+Test both stages with a native early or late save and with no Chaos mechanics. Mix opposite bridge and cabin choices. Check the original ceiling flags on Early, independent banner overrides, exactly one visible central cage layout, and music changes both from and to Early. Test late scene changes, disabled lighting, crowds and interactions, then return to Automatic. Verify native colours and props return.
+
+### Cage floor
+
+The early and full scenes use mesh 4881342740307607741 with identical transforms. Vertical intersections at all three prisoner positions give a floor top of Y 0.138626. Both ground casts in AbstractUnitEntityView use mask 2359553 including GroundNoCamera (layer 21). PointerController also accepts this layer as ground. Keep one inset collider per forced Heretical art scene and clear it before replacing that scene. Verify feet during all three routines, ground clicks and movement at the edge, a late mechanics reload, and removal on Automatic. Recheck the plate height if Owlcat changes the model.
+
+The two Chaos groups and the Faith and Hope mechanics scenes all contain central LD_Dynamic_Cover with the same bounds. Reuse active cover after interaction suppression. Otherwise recreate the layer 19 box and GridNavmeshModifier as a separate root, since the modifier collects child colliders on Awake. Never include the layer 21 floor in its bounds. Check both forced Chaos stages with no native theme, with native cover, and with interaction hiding enabled. Verify routing past the cage, then return to Automatic and check for stale obstacles.
+
+The Bridge BGM line records the input and selected MusicSettingType just before Wwise SetState. Expect LightChaosHubSoulmark for Early and ChaosSoulmark for Full when matching recognised bridge states. Repeated inputs are suppressed until a state change or another area load. Verify audible playback separately.
 
 ## Palace profiles and courtyard body
 

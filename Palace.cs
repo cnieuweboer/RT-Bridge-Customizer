@@ -51,11 +51,14 @@ namespace BridgeCustomizer {
         group=null;
         ClearPalaceVisuals();
         RestoreDecorationCollision();
-        foreach(var name in bundles.Keys) {
+        ReleaseBundles(bundles);
+    }
+    static void ReleaseBundles(Dictionary<string,AssetBundle> cache) {
+        foreach(var name in cache.Keys) {
             try {BundlesLoadService.Instance.UnloadBundle(name);}
             catch(Exception e){Main.Log("Palace bundle release: "+e.Message);}
         }
-        bundles.Clear();
+        cache.Clear();
     }
     internal static void Clear() {
         if(watch!=null){watch.Stop();watch=null;}
@@ -150,18 +153,21 @@ namespace BridgeCustomizer {
         }
     }
 
-    static AssetBundle Bundle(string file) {
+    static AssetBundle Bundle(string file) {return Bundle(file,bundles);}
+    static AssetBundle Bundle(string file,Dictionary<string,AssetBundle> cache) {
         AssetBundle value;
-        if(!bundles.TryGetValue(file,out value)){
+        if(!cache.TryGetValue(file,out value)){
             value=BundlesLoadService.Instance.RequestBundle(file);
             if(value==null)throw new IOException("Missing palace bundle "+file);
-            bundles.Add(file,value);
+            cache.Add(file,value);
         }
         return value;
     }
     // Embedded layout contains references and transforms only. Never load a mechanics
     // scene or copy scripts or spawners.
     sealed class Assets {
+        readonly Dictionary<string,AssetBundle> cache;
+        internal Assets(Dictionary<string,AssetBundle> owner=null){cache=owner??bundles;}
         internal readonly List<string[]> catalog=new List<string[]>();
         readonly Dictionary<int,Object> loaded=new Dictionary<int,Object>();
         readonly Dictionary<string,Mesh[]> models=new Dictionary<string,Mesh[]>();
@@ -172,12 +178,12 @@ namespace BridgeCustomizer {
             var item=catalog[id];
             if(item[0]=="builtin")result=Resources.GetBuiltinResource<Mesh>("Cube.fbx");
             else if(typeof(T)==typeof(Material)) {
-                var mat=Bundle(item[0]).LoadAsset<Material>(item[1]);
+                var mat=Bundle(item[0],cache).LoadAsset<Material>(item[1]);
                 if(mat!=null && mat.shader!=null)result=mat;
             } else {
                 Mesh[] meshes;
                 if(!models.TryGetValue(item[1],out meshes)){
-                    meshes=Bundle(item[0]).LoadAssetWithSubAssets<Mesh>(item[1]);
+                    meshes=Bundle(item[0],cache).LoadAssetWithSubAssets<Mesh>(item[1]);
                     models.Add(item[1],meshes);
                 }
                 // Several parts of the Iconoclast globe share both a GUID and a name.
@@ -197,22 +203,25 @@ namespace BridgeCustomizer {
     // Each placement stores layout key, mesh index, material indices, layer,
     // world position, quaternion and scale in invariant decimal notation.
     static void Build(string key) {
-        var assets=new Assets();
-        using(var reader=new StreamReader(typeof(Palace).Assembly.GetManifestResourceStream(inCabin?"CabinLayout.txt":"PalaceLayout.txt"))) {
+        BuildLayout(key,inCabin?"CabinLayout.txt":"PalaceLayout.txt",group,bundles);
+    }
+    static void BuildLayout(string key,string resource,GameObject parent,Dictionary<string,AssetBundle> cache) {
+        var assets=new Assets(cache);
+        using(var reader=new StreamReader(typeof(Palace).Assembly.GetManifestResourceStream(resource))) {
             string line;
             while((line=reader.ReadLine())!=null && line!="---")assets.catalog.Add(line.Split('|'));
             while((line=reader.ReadLine())!=null) {
-                if(!line.StartsWith(key+"|",StringComparison.Ordinal))continue;
+                if(!MatchesLayout(key,line))continue;
                 var row=line.Split('|');
                 var mesh=assets.Get<Mesh>(row[1]);
-                bool surface=inCabin && row[2].Length==0;
+                bool surface=resource=="CabinLayout.txt" && row[2].Length==0;
                 var mats=surface?null:Array.ConvertAll(row[2].Split(','),assets.Get<Material>);
                 if(!surface && mesh.subMeshCount!=mats.Length)throw new IOException("Unexpected submesh count for "+mesh.name);
                 var v=new float[10];
                 for(int j=0;j<v.Length;j++)v[j]=float.Parse(row[j+4],CultureInfo.InvariantCulture);
                 var go=new GameObject(mesh.name);
                 var t=go.transform;
-                t.SetParent(group.transform,false);
+                t.SetParent(parent.transform,false);
                 go.layer=int.Parse(row[3],CultureInfo.InvariantCulture);
                 t.localPosition=new Vector3(v[0],v[1],v[2]);
                 t.localRotation=new Quaternion(v[3],v[4],v[5],v[6]);
@@ -226,7 +235,7 @@ namespace BridgeCustomizer {
                 go.AddComponent<MeshRenderer>().sharedMaterials=mats;
             }
         }
-        if(group.transform.childCount==0)throw new IOException("No palace placements for "+key);
+        if(parent.transform.childCount==0)throw new IOException("No placements for "+key);
     }
  }
 }

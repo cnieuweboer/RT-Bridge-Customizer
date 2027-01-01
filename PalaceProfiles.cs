@@ -5,7 +5,7 @@ using Owlcat.Runtime.Visual.Overrides;
 using Owlcat.Runtime.Visual.Overrides.HBAO;
 
 namespace BridgeCustomizer {
- // Active overrides from the six peaceful palace decoration profiles (1.7.2.2639).
+ // Active overrides from the peaceful palace and early bridge profiles (1.7.2.2639).
  // I/O = indoor/outdoor, 2/3/4 = Faith/Chaos/Hope. Keep unspecified parameters off.
  internal static class PalaceProfiles {
     static void Curve(VolumeProfile profile,float start,float time,float value,float slope,float end) {
@@ -23,7 +23,7 @@ namespace BridgeCustomizer {
     internal static void Fill(VolumeProfile profile,string key) {
         var tonemapping=profile.Add<Tonemapping>(false);
         var colorAdjustments=profile.Add<ColorAdjustments>(false);
-        var liftGammaGain=profile.Add<LiftGammaGain>(false);
+        var liftGammaGain=key=="B5"?null:profile.Add<LiftGammaGain>(false);
         var shadowsMidtonesHighlights=profile.Add<ShadowsMidtonesHighlights>(false);
         var vignette=profile.Add<Vignette>(false);
         var filmGrain=profile.Add<FilmGrain>(false);
@@ -64,6 +64,22 @@ namespace BridgeCustomizer {
         hbao.Downsample.Override(false);
         volumetricFog.FogEnabled.Override(true);
         switch(key) {
+        case "B5":
+            colorAdjustments.saturation.Override(-20f);
+            shadowsMidtonesHighlights.shadows.Override(new Vector4(1f, 0.89561456f, 0.949484f, -0.049059693f));
+            shadowsMidtonesHighlights.midtones.Override(new Vector4(0.906635f, 0.91048026f, 1f, 0.049059693f));
+            vignette.color.Override(new Color(0f, 0f, 0f, 1f));
+            vignette.intensity.Override(0.14f);
+            bloomEnhanced.radius.Override(6f);
+            bloomEnhanced.clamp.Override(3.5f);
+            volumetricFog.Anisotropy.Override(0.301f);
+            volumetricFog.FogDistanceAttenuation.Override(200f);
+            volumetricFog.Albedo.Override(new Color(0.5058824f, 0.61695063f, 1f, 1f));
+            volumetricFog.AmbientLightMultiplier.Override(1f);
+            volumetricFog.HeightFogEnabled.Override(true);
+            volumetricFog.BaseHeight.Override(14f);
+            volumetricFog.FogHeight.Override(14f);
+            break;
         case "I2":
             colorAdjustments.postExposure.Override(0.2f);
             liftGammaGain.lift.Override(new Vector4(1f, 0.9744656f, 0.9772773f, -0.0003637043f));

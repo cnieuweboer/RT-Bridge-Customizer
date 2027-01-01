@@ -1,8 +1,26 @@
-# Bridge Customizer 0.11.0
+# Bridge Customizer 0.12.2
 
 Single-player preview for Rogue Trader 1.7.2.2639 on Windows with Unity Mod Manager. No game assets are bundled. See [compatibility notes](COMPATIBILITY.md).
 
-## What's new in 0.11.0
+## What's new in 0.12.2
+
+Both Heretical bridge overrides now add the original movement obstacle around the central cage if the game hasn't already supplied it. The raised floor remains in place. The Unity Mod Manager log now shows the original and selected bridge music states.
+
+## Changes in 0.12.1
+
+Both Heretical bridge overrides add a thin invisible floor inside the central cage to keep prisoners' feet above the deck. It also acts as ground for other characters and ground clicks inside the cage. Automatic leaves the original floor alone.
+
+## Changes in 0.12.0
+
+Choose **Heretical (Early)** or **Heretical (Full)** independently for the bridge and captain's quarters. Existing Heretical selections use Full. Automatic follows the story.
+
+- **Early** adds cages, bodies and Chaos decorations to the original bridge. Match lighting uses the original lighting with the early Heretical post-processing. Automatic ceiling flags follow the original bridge.
+- **Full** uses the transformed bridge with its statues, braziers, floor markings and dedicated lighting.
+- **Match background music** now recognises the early Heretical music and selects the correct track for either stage. Environmental sounds remain under game control.
+
+Reload a save or return from another area after changing settings.
+
+## Changes in 0.11.0
 
 The Dargonus palace theme now matches colour grading, bloom, fog and other post-processing effects indoors and outdoors. Default removes conviction-specific effects. Automatic follows the game. The Heretical courtyard also includes the missing body when its original pose is available. These changes follow the existing palace selector, independently of collision.
 
@@ -60,11 +78,11 @@ The captain's quarters theme now controls all three Heretical captives independe
 
 ## Captain's quarters theme (experimental)
 
-The selector below **Bridge theme** changes the private quarters independently. **Automatic** follows the game. **Default** hides conviction decorations. **Dogmatic**, **Heretical** and **Iconoclast** use the game's quarters layouts. When the matching conviction scene is already loaded, the game controls its progression. The reconstructed Heretical layout includes both the altar and the later braziers and censers.
+The selector below **Bridge theme** changes the private quarters independently. **Automatic** follows the game. **Default** hides conviction decorations. **Heretical (Early)** includes the altar and cages. **Heretical (Full)** adds the later braziers and censers. Both choices work even if the game has already changed the quarters.
 
 Reload a save or return to the bridge from another area after changing the setting. Walking between the bridge and the quarters within the same area may not reload it.
 
-When adding the Heretical layout, the mod places three temporary captives in the cages. Two use the game's fear script and one uses its crying script. If a script cannot start, the mod falls back to its animation clips. As with the palace prisoners, the bridge crowd and animation settings do not control these captives. Automatic leaves the native captives alone.
+Both Heretical stages keep native captives when present. When reconstructing the quarters without the native scene, the mod adds three temporary captives. Two use the game's fear script and one uses its crying script. If a script cannot start, the mod falls back to its animation clips. As with the palace prisoners, the bridge crowd and animation settings do not control these captives. Automatic leaves the native captives alone.
 
 The override includes the original decorations' surface meshes and pathfinding obstacles. It leaves doors, dialogue, worship, other NPCs and story triggers under game control. Existing interactions may remain available even if their decoration is hidden. Use a separate test save and check party movement around furniture and doorways. If a route is blocked, select **Automatic** and reload.
 
@@ -92,7 +110,7 @@ The palace override includes lights, candles, particle effects and animated prop
 
 ## Heretical bridge
 
-Selecting the Heretical bridge now restores the full decal group from the original Heretical bridge scene, including Chaos runes, blood, ash and grime. This works with any ceiling flag choice and with ambient characters turned off. Automatic bridge mode leaves the game's decals unchanged.
+Selecting **Heretical (Full)** restores the full decal group from the original Heretical bridge scene, including Chaos runes, blood, ash and grime. This works with any ceiling flag choice and with ambient characters turned off. Automatic bridge mode leaves the game's decals unchanged.
 
 ## Ceiling flags
 
@@ -137,7 +155,7 @@ The mod code was generated with OpenAI Codex under the player's direction and te
 
 ## Options and limits
 
-Automatic follows the game. The mod keeps its hooks available for later selections. Default selects the original bridge. Dogmatic, Heretical and Iconoclast use the game's Faith, Chaos and Hope scenery. Selections are global across characters. Bridge settings apply on the next bridge load. The prologue, boarding encounters and separate bridge variants have their own area IDs and are outside the override.
+Automatic follows the game. The mod keeps its hooks available for later selections. Default selects the original bridge. Dogmatic, Heretical (Full) and Iconoclast use the game's Faith, Chaos and Hope scenery. Selections are global across characters. Bridge settings apply on the next bridge load. The prologue, boarding encounters and separate bridge variants have their own area IDs and are outside the override.
 
 Ambient characters are experimental. The mod requests 26 Dogmatic, 13 Heretical or 14 Iconoclast lightweight characters at selected background positions. It skips spawning if the matching native mechanics scene is loaded. When replacing a native crowd, the mod hides its background characters, including their outlines and equipment attached after loading. Native scripts, sound and collision can remain. Processions, dialogue, extra interactive props and crowd effects from the original mechanics scenes are not recreated. Clipping or overlaps are possible, especially during events.
 

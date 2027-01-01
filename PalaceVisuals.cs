@@ -10,6 +10,58 @@ namespace BridgeCustomizer {
     static readonly List<Volume> suppressedVolumes=new List<Volume>();
     static VolumeProfile palaceProfile;
     static Mesh courtyardBody;
+    // The bridge and cabin share a map but must release their assets independently.
+    static readonly Dictionary<string,AssetBundle> bridgeBundles=new Dictionary<string,AssetBundle>();
+    static GameObject earlyBridge;
+    static VolumeProfile bridgeProfile;
+
+    internal static void BuildEarlyBridge(Scene scene,bool lighting) {
+        // A late mechanics scene only needs suppression. Keep the existing art.
+        if(earlyBridge!=null && earlyBridge.scene.handle==scene.handle)return;
+        ReleaseEarlyBridge();
+        earlyBridge=new GameObject("BridgeCustomizer early Heretical bridge");
+        earlyBridge.SetActive(false);
+        SceneManager.MoveGameObjectToScene(earlyBridge,scene);
+        BuildLayout("B5","EarlyBridgeLayout.txt",earlyBridge,bridgeBundles);
+        int count=earlyBridge.transform.childCount;
+        if(count!=139)throw new InvalidOperationException("Incomplete early bridge layout: "+count);
+        if(lighting) {
+            bridgeProfile=ScriptableObject.CreateInstance<VolumeProfile>();
+            bridgeProfile.name="BridgeCustomizer early Heretical profile";
+            try {
+                PalaceProfiles.Fill(bridgeProfile,"B5");
+                AddGlobalVolume(earlyBridge,bridgeProfile);
+            } catch(Exception e) {
+                DestroyProfile(ref bridgeProfile);
+                Main.Log("Early bridge post-processing unavailable: "+e);
+            }
+        }
+        earlyBridge.SetActive(true);
+        Main.Log("Early Heretical bridge meshes="+count+" profile="+(bridgeProfile!=null));
+    }
+
+    internal static void ReleaseEarlyBridge() {
+        if(earlyBridge!=null){earlyBridge.SetActive(false);Object.Destroy(earlyBridge);}
+        earlyBridge=null;
+        DestroyProfile(ref bridgeProfile);
+        ReleaseBundles(bridgeBundles);
+    }
+
+    static void DestroyProfile(ref VolumeProfile profile) {
+        if(profile==null)return;
+        foreach(var c in profile.components)if(c!=null)Object.Destroy(c);
+        Object.Destroy(profile);
+        profile=null;
+    }
+
+    static void AddGlobalVolume(GameObject owner,VolumeProfile profile) {
+        owner.layer=2;
+        var volume=owner.AddComponent<Volume>();
+        volume.isGlobal=true;
+        volume.priority=0f;
+        volume.weight=1f;
+        volume.sharedProfile=profile;
+    }
 
     static void ClearPalaceVisuals() {
         RestoreProfiles();
@@ -20,10 +72,7 @@ namespace BridgeCustomizer {
     static void RestoreProfiles() {
         foreach(var v in suppressedVolumes)if(v!=null)v.enabled=true;
         suppressedVolumes.Clear();
-        if(palaceProfile==null)return;
-        foreach(var c in palaceProfile.components)if(c!=null)Object.Destroy(c);
-        Object.Destroy(palaceProfile);
-        palaceProfile=null;
+        DestroyProfile(ref palaceProfile);
     }
 
     // The global volume is a sibling of the scenery. Never change the area's
@@ -38,12 +87,7 @@ namespace BridgeCustomizer {
                 PalaceProfiles.Fill(palaceProfile,key);
                 owner=new GameObject(palaceProfile.name);
                 owner.transform.SetParent(group.transform,false);
-                owner.layer=2;
-                var volume=owner.AddComponent<Volume>();
-                volume.isGlobal=true;
-                volume.priority=0f;
-                volume.weight=1f;
-                volume.sharedProfile=palaceProfile;
+                AddGlobalVolume(owner,palaceProfile);
             }
             for(int i=2;i<=4;i++) {
                 if(i==choice || (mask & (1<<i))==0)continue;

@@ -11,7 +11,7 @@ Area loading is required. If a patch group fails to install, Bridge Customizer a
 | `Game.LoadArea(BlueprintArea, BlueprintAreaEnterPoint, AutoSaveMode, SaveInfo, Action)` | A prefix captures bridge settings before scene selection. |
 | `BlueprintAreaPart.StaticScene` and `LightScene` getters | Postfixes select bridge scenery and optional matching lighting for a forced theme. |
 | `DlcVisualSwitch.Start` | A postfix applies the requested throne to the regular bridge, respecting the DLC check. |
-| `MusicStateHandler.HandleUpdateArea` | A transpiler filters only three area music selections passed to Wwise SetState. Combat and story calls pass through. |
+| `MusicStateHandler.HandleUpdateArea` | A transpiler filters only three area music selections passed to Wwise SetState. Both Heretical music states are recognised. Combat and story calls pass through. |
 | `UnitSpawnerBase.Spawn()`, `EntityViewBase.AttachToData` and `DetachFromData` | Spawn and attach postfixes track hidden native actors. A detach prefix restores the view before reuse. |
 | `AbstractUnitEntityView.MarkRenderersAndCollidersAreUpdated` and `UnitViewHandsEquipment.RaiseModelSpawned` | Postfixes hide rebuilt visuals and newly attached equipment on tracked actors. |
 | `UnitViewHandsEquipment.UpdateBeltPrefabs()` | A transpiler extends the `Character.ForbidBeltItemVisualization` check to hidden NPC views. Owlcat still handles belt cleanup. Mods that replace this check may bypass the optimization. Renderer suppression remains active. |
@@ -23,7 +23,9 @@ Area loading is required. If a patch group fails to install, Bridge Customizer a
 
 The optional interaction override also listens for scene loads while on the regular bridge. In the replaced SoulMark mechanics scenes it hides the bridge inspection markers, Dogmatic altar objects and central dynamic cover. It temporarily disables their colliders, grid modifiers and navigation cuts. Mods moving or reusing these objects may overlap. The mod leaves the serialized interaction state alone.
 
-All forced bridge themes suppress the early Heretical bridge props and post-processing volume through scene events. Mods reusing those visual groups may overlap. This applies independently of ambient characters, lighting and interaction settings. It adds no Harmony patches.
+All forced bridge themes suppress the native early Heretical props and post-processing volume through scene events. Early rebuilds the decorations on the original bridge and applies the stage-one profile when Match lighting is enabled. Both Heretical quarters choices manage the later decoration group independently of the bridge. Mods reusing those visual groups may overlap. This applies independently of ambient characters, lighting and interaction settings. It adds no Harmony patches.
+
+Early and Full add a temporary GroundNoCamera box collider inside the central bridge cage. Ground checks and clicks within its footprint can hit the raised surface. A separate GridNavmeshModifier blocks movement through the cage if the native central cover is inactive or absent. Mods that change bridge pathfinding or move the cage may overlap. No interaction target is added.
 
 The optional palace collision setting uses the existing scene events. It disables decoration mesh colliders, box colliders and rectangular navigation cuts on replaced palace scenery and recreates the selected layout under a temporary parent. Mods that change these decoration roots or scripted walking routes may overlap. The option defaults to off and adds no Harmony patches.
 

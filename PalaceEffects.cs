@@ -149,7 +149,7 @@ namespace BridgeCustomizer {
         using(var reader=new StreamReader(typeof(Palace).Assembly.GetManifestResourceStream(inCabin?"CabinEffects.txt":"PalaceEffects.txt"))) {
             string line;
             while((line=reader.ReadLine())!=null) {
-                if(!line.StartsWith(key+"|",StringComparison.Ordinal))continue;
+                if(!MatchesLayout(key,line))continue;
                 var r=line.Split('|');
                 string kind=r[1]=="P"?r[2]+" "+r[3]:r[1];
                 if(failed.Contains(kind))continue;

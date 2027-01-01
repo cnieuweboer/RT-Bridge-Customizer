@@ -34,10 +34,16 @@ namespace BridgeCustomizer {
  }
  public static class Main {
     const string Bridge = "255859109cec4a042ade1613d80b25a4";
-    static readonly string[] Titles = {"Automatic","Default","Dogmatic","Heretical","Iconoclast"};
+    // Keep saved values 0..4 stable. Both Heretical stages share mechanics.
+    internal const int Early=5;
+    internal static readonly string[] Titles = {"Automatic","Default","Dogmatic","Heretical (Full)","Iconoclast","Heretical (Early)"};
+    static readonly int[] ShipOrder={0,1,2,Early,3,4};
+    static readonly string[] ShipLabels=Array.ConvertAll(ShipOrder,i=>Titles[i]);
+    static readonly string[] PalaceLabels={"Automatic","Default","Dogmatic","Heretical","Iconoclast"};
+    internal static int Conviction(int style){return style==Early?3:style;}
     static readonly string[] Thrones = {"Automatic","Original","Voidfarer"};
     static readonly string[] Keys = {"","","Faith","Chaos","Hope"};
-    static readonly string[] Tracks = {"","Hub","FaithHubSoulmark","ChaosSoulmark","HopeHubSoulmark"};
+    static readonly string[] Tracks = {"","Hub","FaithHubSoulmark","ChaosSoulmark","HopeHubSoulmark","LightChaosHubSoulmark"};
     internal static readonly string[] Native = {"","","VoidshipBridge_SoulMarkFate_Mechanics","VoidshipBridge_SoulMarkChaos_Mechanics","VoidshipBridge_SoulMarkHope_Mechanics"};
     static FieldInfo Overrides;
     static Settings prefs;
@@ -46,7 +52,7 @@ namespace BridgeCustomizer {
     static bool regularBridge,artReady,interactionsReady;
     static string throneStatus="";
     static bool lighting,crowd,music,animate,hideInteractions;
-    internal static int InteractionOverride {get{return regularBridge && artReady && interactionsReady && hideInteractions ? theme : 0;}}
+    internal static int InteractionOverride {get{return regularBridge && artReady && interactionsReady && hideInteractions ? Conviction(theme) : 0;}}
     static string saveError="";
     static UMM.ModEntry entry;
     static SceneEntitiesState temporary;
@@ -65,7 +71,7 @@ namespace BridgeCustomizer {
         if(prefs.Theme<0 || prefs.Theme>=Titles.Length) prefs.Theme=0;
         if(prefs.CeilingFlags<0 || prefs.CeilingFlags>=Flags.Titles.Length)prefs.CeilingFlags=0;
         if(prefs.Throne<0 || prefs.Throne>=Thrones.Length)prefs.Throne=0;
-        if(prefs.PalaceTheme<0 || prefs.PalaceTheme>=Titles.Length)prefs.PalaceTheme=0;
+        if(prefs.PalaceTheme<0 || prefs.PalaceTheme>=PalaceLabels.Length)prefs.PalaceTheme=0;
         // Only area selection and cleanup are shared by all features.
         if(!InstallGroup("area",h=>{
             var load=AccessTools.Method(typeof(Game),"LoadArea",new Type[]{
@@ -121,6 +127,7 @@ namespace BridgeCustomizer {
     // The full area load is shared by save loads and ordinary travel.
     // Keep the previous values until the destination bridge starts loading.
     static void BeforeLoad(BlueprintArea __0) {
+        lastMusicState=null;
         regularBridge=IsBridge(__0);
         throneStatus="";
         if(!regularBridge)return;
@@ -174,13 +181,17 @@ namespace BridgeCustomizer {
             if(bridgePlayback.NeedsUpdate)bridgePlayback.Update(dt);
         } finally {SyncPlaybackUpdates();}
     }
+    static int ShipSelector(int current) {
+        int index=GUILayout.SelectionGrid(Array.IndexOf(ShipOrder,current),ShipLabels,3);
+        return index>=0 && index<ShipOrder.Length?ShipOrder[index]:current;
+    }
     static void Draw(UMM.ModEntry mod) {
         GUILayout.Label("Bridge theme");
-        int selected=GUILayout.SelectionGrid(prefs.Theme,Titles,5);
+        int selected=ShipSelector(prefs.Theme);
         bool hide=GUILayout.Toggle(prefs.HideBridgeInteractions,"Hide replaced bridge interactions and their collision (experimental)");
         if(hide)GUILayout.Label("Warning: This can hide the altar skill check and inspection prompts. Turn off and reload if needed.");
         GUILayout.Label("Captain's quarters theme (experimental)");
-        int quarters=GUILayout.SelectionGrid(prefs.CabinTheme,Titles,5);
+        int quarters=ShipSelector(prefs.CabinTheme);
         GUILayout.Label("Large ceiling flags (experimental) - Automatic follows the bridge theme");
         int banners=GUILayout.SelectionGrid(prefs.CeilingFlags,Flags.Titles,6);
         GUILayout.Label("Throne appearance (Voidfarer requires the active Voidfarer Pack)");
@@ -192,10 +203,10 @@ namespace BridgeCustomizer {
         bool audio=GUILayout.Toggle(prefs.Music,"Match background music");
         GUILayout.Space(10);
         GUILayout.Label("Dargonus palace theme (experimental) - interior and exterior");
-        int palace=GUILayout.SelectionGrid(prefs.PalaceTheme,Titles,5);
+        int palace=GUILayout.SelectionGrid(prefs.PalaceTheme,PalaceLabels,5);
         bool collision=GUILayout.Toggle(prefs.PalaceCollision,"Match palace collision to theme (experimental)");
         if(collision)GUILayout.Label("New obstacles may block party or quest movement. Turn off and reload if a route is blocked.");
-        if(palace>=0 && palace<Titles.Length && selected>=0 && selected<Titles.Length && banners>=0 && banners<Flags.Titles.Length &&
+        if(palace>=0 && palace<PalaceLabels.Length && selected>=0 && selected<Titles.Length && banners>=0 && banners<Flags.Titles.Length &&
            quarters>=0 && quarters<Titles.Length && seat>=0 && seat<Thrones.Length &&
            (quarters!=prefs.CabinTheme || seat!=prefs.Throne || palace!=prefs.PalaceTheme || banners!=prefs.CeilingFlags || selected!=prefs.Theme || lights!=prefs.Lighting ||
            collision!=prefs.PalaceCollision || hide!=prefs.HideBridgeInteractions || extras!=prefs.Crowd || motion!=prefs.Animate || scripts!=prefs.OriginalScripts || audio!=prefs.Music)) {
@@ -227,7 +238,7 @@ namespace BridgeCustomizer {
         if(theme==0 || (light && !lighting) || !IsBridge(area)) return;
         try {
             var chosen=light ? area.MainLightScene : area.MainStaticScene;
-            if(theme>=2) {
+            if(theme>=2 && theme!=Early) {
                 string expected="VoidshipBridge_"+Keys[theme]+(light?"_Light":"_StaticForArt");
                 var items=(BlueprintAreaPart.SceneOverride[])Overrides.GetValue(area);
                 if(items==null)return;
@@ -279,10 +290,18 @@ namespace BridgeCustomizer {
         for(int j=i-3;j<=i;j++)if(ops[j].labels.Count!=0 || ops[j].blocks.Count!=0)return false;
         return true;
     }
+    static string lastMusicState;
     static string Track(string original) {
-        if(theme==0 || !music)return original;
-        if(original!="Hub" && original!="FaithHubSoulmark" && original!="HopeHubSoulmark" && original!="ChaosSoulmark") return original;
-        return Game.Instance!=null && IsBridge(Game.Instance.CurrentlyLoadedArea) ? Tracks[theme] : original;
+        if(Game.Instance==null || !IsBridge(Game.Instance.CurrentlyLoadedArea))return original;
+        bool match=theme!=0 && music && Array.IndexOf(Tracks,original)>0;
+        string selected=match?Tracks[theme]:original;
+        // This runs immediately before Wwise SetState, not after audio playback.
+        if(lastMusicState==null || lastMusicState!=original) {
+            lastMusicState=original??"";
+            Log("Bridge BGM: "+Titles[theme]+" | MusicSettingType "+(original??"<null>")+
+                " -> "+(selected??"<null>")+(match?" (matched)":" (unchanged)"));
+        }
+        return selected;
     }
     // Track only the native group we activated. Leave an already active group alone.
     static GameObject restoredDecals;
@@ -309,8 +328,87 @@ namespace BridgeCustomizer {
             }
         } catch(Exception e) {ClearDecals();Log("Could not restore Heretical decals: "+e);}
     }
+    // Both bridge layouts place the same cage at the same transform. Its top
+    // plate spans X -1.6056..1.5770 and Z -26.5866..-23.3861. Stay inside it.
+    static class CageFloor {
+        static GameObject floor;
+        internal static void Apply(Scene scenery) {
+            if(floor!=null && floor.scene.handle==scenery.handle)return;
+            Clear();
+            try {
+                const float surface=0.138626f,thickness=0.04f;
+                floor=new GameObject("BridgeCustomizer cage floor");
+                floor.SetActive(false);
+                SceneManager.MoveGameObjectToScene(floor,scenery);
+                floor.layer=(int)Owlcat.Runtime.Core.Utility.Layers.GroundNoCamera;
+                floor.transform.position=new Vector3(-0.014323f,surface-thickness/2f,-24.986343f);
+                floor.AddComponent<BoxCollider>().size=new Vector3(3f,thickness,3f);
+                floor.SetActive(true);
+                Log("Cage floor active in "+scenery.name+" at Y="+surface);
+            } catch(Exception e) {Clear();Log("Could not place cage floor: "+e);}
+        }
+        internal static void Clear() {
+            if(floor!=null){floor.SetActive(false);UnityEngine.Object.Destroy(floor);}
+            floor=null;
+        }
+    }
+    // Both Chaos stages and the other convictions use identical central cover.
+    // Keep this separate from the ground collider, which must remain walkable
+    // for the prisoners' ground checks and must not enter the modifier bounds.
+    static class CageObstacle {
+        static GameObject obstacle;
+        static bool HasCover(Scene scene) {
+            if(!scene.isLoaded)return false;
+            foreach(var root in scene.GetRootGameObjects()) {
+                Transform cover;
+                switch(root.name) {
+                case "FullChaosCollisions":
+                    cover=root.transform.Find("LD_Dynamic_Cover");
+                    break;
+                case "Light_Chaos_Decorations_Bridge":
+                case "FaithPalaceIndoorElements":
+                case "HopePalaceIndoorElements":
+                    cover=root.transform.Find("Collisions/LD_Dynamic_Cover");
+                    break;
+                default:continue;
+                }
+                if(cover==null)continue;
+                var modifier=cover.GetComponent<Pathfinding.GridNavmeshModifier>();
+                var box=cover.GetComponent<BoxCollider>();
+                if(modifier!=null && modifier.isActiveAndEnabled && box!=null && box.enabled)return true;
+            }
+            return false;
+        }
+        internal static void Apply(Scene scenery) {
+            try {
+                for(int i=2;i<Native.Length;i++) {
+                    if(!HasCover(SceneManager.GetSceneByName(Native[i])))continue;
+                    Clear();
+                    Log("Cage obstacle: using native cover in "+Native[i]);
+                    return;
+                }
+                if(obstacle!=null && obstacle.scene.handle==scenery.handle)return;
+                Clear();
+                obstacle=new GameObject("BridgeCustomizer cage obstacle");
+                obstacle.SetActive(false);
+                SceneManager.MoveGameObjectToScene(obstacle,scenery);
+                obstacle.layer=(int)Owlcat.Runtime.Core.Utility.Layers.NavMeshObstacleDynamic;
+                obstacle.transform.position=new Vector3(0f,1.51875f,-24.975002f);
+                obstacle.AddComponent<BoxCollider>().size=new Vector3(2.7f,4.05f,4.05f);
+                // Awake captures the layer and colliders at activation.
+                obstacle.AddComponent<Pathfinding.GridNavmeshModifier>();
+                obstacle.SetActive(true);
+                Log("Cage obstacle: added temporary grid cover in "+scenery.name);
+            } catch(Exception e) {Clear();Log("Could not place cage obstacle: "+e);}
+        }
+        internal static void Clear() {
+            if(obstacle!=null){obstacle.SetActive(false);UnityEngine.Object.Destroy(obstacle);}
+            obstacle=null;
+        }
+    }
     // The rank III decorations live in mechanics, independently of the art scene.
-    // Even forced Chaos loads the later layout with its own copy of the cage.
+    // Replace native early visuals even for Early so the selection also works
+    // before rank III and after the game has hidden the original group.
     static class EarlyChaos {
         static SceneWatch watch;
         static readonly List<Renderer> hidden=new List<Renderer>();
@@ -318,18 +416,30 @@ namespace BridgeCustomizer {
         internal static void Apply() {
             if(watch!=null)return;
             try {
-                watch=new SceneWatch(new[]{ExpectedArt,Native[3]},Refresh,Clear);
+                var names=Conviction(theme)==3?new[]{ExpectedArt,Native[2],Native[3],Native[4]}:new[]{ExpectedArt,Native[3]};
+                watch=new SceneWatch(names,Refresh,Clear);
                 watch.Start();
             } catch(Exception e) {Clear();Log("Early Heretical decoration override failed: "+e);}
         }
         static void Refresh() {
             Restore();
             var game=Game.Instance;
-            if(game==null || !IsBridge(game.CurrentlyLoadedArea) || theme==0)return;
+            if(game==null || !IsBridge(game.CurrentlyLoadedArea) || theme==0){Clear();return;}
             var scene=SceneManager.GetSceneByName(Native[3]);
-            if(!scene.isLoaded || !SceneManager.GetSceneByName(ExpectedArt).isLoaded)return;
+            var scenery=SceneManager.GetSceneByName(ExpectedArt);
             var art=game.CurrentlyLoadedArea.StaticScene;
-            if(art==null || art.SceneName!=ExpectedArt)return;
+            if(!scenery.isLoaded || art==null || art.SceneName!=ExpectedArt){
+                CageObstacle.Clear();
+                CageFloor.Clear();
+                Palace.ReleaseEarlyBridge();
+                return;
+            }
+            if(theme==Early)Palace.BuildEarlyBridge(scenery,lighting);
+            if(Conviction(theme)==3) {
+                CageFloor.Apply(scenery);
+                CageObstacle.Apply(scenery);
+            }
+            if(!scene.isLoaded)return;
             foreach(var root in scene.GetRootGameObjects()) {
                 if(root.name!="Light_Chaos_Decorations_Bridge")continue;
                 // Include inactive children in case the etude unhides them later.
@@ -363,6 +473,9 @@ namespace BridgeCustomizer {
         }
         internal static void Clear() {
             if(watch!=null){watch.Stop();watch=null;}
+            CageObstacle.Clear();
+            CageFloor.Clear();
+            Palace.ReleaseEarlyBridge();
             Restore();
         }
     }
@@ -386,7 +499,7 @@ namespace BridgeCustomizer {
         ReleaseTemporary();
         NativeCrowd.ClearBridge();
     }
-    static string ExpectedArt {get{return theme==1?"VoidshipBridge_Static":"VoidshipBridge_"+Keys[theme]+"_StaticForArt";}}
+    static string ExpectedArt {get{return theme==1 || theme==Early?"VoidshipBridge_Static":"VoidshipBridge_"+Keys[theme]+"_StaticForArt";}}
     static void Populate() {
         if(theme==0 && flags==0)return;
         try {
@@ -396,8 +509,8 @@ namespace BridgeCustomizer {
             if(theme==3)RestoreDecals();
             if(theme==0)return;
             status="Active bridge: "+Titles[theme];
-            EarlyChaos.Apply();
             if(InteractionOverride!=0)BridgeInteractions.Apply();
+            EarlyChaos.Apply();
             if(!crowd || !NativeCrowd.Ready)return;
             crowdWatch=new SceneWatch(new[]{ExpectedArt,Native[2],Native[3],Native[4]},RefreshCrowd,StopCrowd);
             crowdWatch.Start();
@@ -414,17 +527,18 @@ namespace BridgeCustomizer {
         if(scene==null || scene.SceneName!=ExpectedArt || !art.isLoaded) {
             ReleaseTemporary();status="Waiting for bridge scenery";return;
         }
-        bool matching=theme>=2 && SceneManager.GetSceneByName(Native[theme]).isLoaded;
+        int style=Conviction(theme);
+        bool matching=style>=2 && SceneManager.GetSceneByName(Native[style]).isLoaded;
         if(temporary!=null && (matching || temporaryArt!=art.handle))ReleaseTemporary();
         for(int i=2;i<Native.Length;i++) {
             var native=SceneManager.GetSceneByName(Native[i]);
-            if(i!=theme && native.isLoaded)NativeCrowd.Track(native);
+            if(i!=style && native.isLoaded)NativeCrowd.Track(native);
         }
         if(matching){status="Using native crowd";Log(status);return;}
         if(theme==1){status="Active bridge: "+Titles[theme];return;}
         if(temporary!=null)return;
         temporaryArt=art.handle;
-        var spots=theme==2?Crowds.fate:theme==3?Crowds.chaos:Crowds.hope;
+        var spots=style==2?Crowds.fate:style==3?Crowds.chaos:Crowds.hope;
         // Deliberately detached from AreaPersistentState and Player.CrossSceneState.
         temporary=new SceneEntitiesState(scene.SceneName) { SkipSerialize=true };
         int count=0;
