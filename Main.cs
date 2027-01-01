@@ -16,7 +16,7 @@ using UMM = UnityModManagerNet.UnityModManager;
 
 namespace BridgeCustomizer {
  public class Settings : UMM.ModSettings {
-    public bool OriginalScripts=true;
+    public bool OriginalScripts=true, EnvironmentSounds=true;
     public bool HideBridgeInteractions=false;
     public bool PalaceCollision=false;
     public int Theme = 0, CabinTheme = 0, CeilingFlags = 0, PalaceTheme = 0, Throne = 0;
@@ -48,7 +48,9 @@ namespace BridgeCustomizer {
     static FieldInfo Overrides;
     static Settings prefs;
     static readonly NativePlayback bridgePlayback=new NativePlayback("Bridge");
-    static int theme,flags,throne,cabin;
+    static int theme,flags,throne,cabin,palaceTheme;
+    static bool sounds,soundsReady;
+    internal static bool MatchSounds {get{return sounds && soundsReady;}}
     static bool regularBridge,artReady,interactionsReady;
     static string throneStatus="";
     static bool lighting,crowd,music,animate,hideInteractions;
@@ -59,9 +61,14 @@ namespace BridgeCustomizer {
     static SceneWatch crowdWatch;
     static int temporaryArt;
     static IDisposable subscription;
-    sealed class BridgeEvents : IAreaHandler {
-        public void OnAreaBeginUnloading() { Clear(); }
-        public void OnAreaDidLoad() { Palace.Apply(prefs.PalaceTheme,cabin,prefs.PalaceCollision); Populate(); }
+    sealed class BridgeEvents : IAreaHandler, IAudioSceneHandler {
+        public void OnAudioReloaded() { EnvironmentAudio.Refresh(); }
+        public void OnAreaBeginUnloading() { EnvironmentAudio.Clear(); Clear(); }
+        public void OnAreaDidLoad() {
+            if(MatchSounds)EnvironmentAudio.Start(theme,cabin,palaceTheme);
+            Palace.Apply(palaceTheme,cabin,prefs.PalaceCollision);
+            Populate();
+        }
     }
     static string status="Waiting for bridge";
     internal static void Log(string text) {entry.Logger.Log(text);}
@@ -85,6 +92,7 @@ namespace BridgeCustomizer {
             if(Overrides==null)throw new MissingFieldException("m_SceneOverrides");
             h.Patch(AccessTools.PropertyGetter(typeof(BlueprintAreaPart),"StaticScene"),postfix:Patch("Art"));
         });
+        soundsReady=InstallGroup("ambience",EnvironmentAudio.Install);
         if(artReady) {
             InstallGroup("lighting",h=>h.Patch(AccessTools.PropertyGetter(typeof(BlueprintAreaPart),"LightScene"),postfix:Patch("Light")));
             InstallGroup("music",h=>h.Patch(AccessTools.Method(AccessTools.TypeByName("Kingmaker.Visual.Sound.MusicStateHandler"),
@@ -130,8 +138,8 @@ namespace BridgeCustomizer {
         lastMusicState=null;
         regularBridge=IsBridge(__0);
         throneStatus="";
-        if(!regularBridge)return;
         ApplySelection();
+        if(!regularBridge)return;
         Log("Bridge load: "+Titles[theme]+" throne="+Thrones[throne]+" lighting="+lighting+" crowd="+crowd+" animations="+animate+" music="+music);
     }
     // Start has already checked the pack. Keep Owlcat's choice for Voidfarer
@@ -156,6 +164,7 @@ namespace BridgeCustomizer {
         } catch(Exception e) {Log("Could not select bridge throne: "+e);}
     }
     static void ApplySelection() {
+        palaceTheme=prefs.PalaceTheme; sounds=prefs.EnvironmentSounds;
         cabin=prefs.CabinTheme; throne=prefs.Throne;
         flags=prefs.CeilingFlags; theme=artReady?prefs.Theme:0; lighting=prefs.Lighting; crowd=prefs.Crowd;
         music=prefs.Music; animate=prefs.Animate; hideInteractions=prefs.HideBridgeInteractions;
@@ -163,7 +172,7 @@ namespace BridgeCustomizer {
     }
     static bool Pending() {
         return cabin!=prefs.CabinTheme || throne!=prefs.Throne || flags!=prefs.CeilingFlags || (artReady && theme!=prefs.Theme) || lighting!=prefs.Lighting || crowd!=prefs.Crowd ||
-            music!=prefs.Music || animate!=prefs.Animate || hideInteractions!=prefs.HideBridgeInteractions || bridgePlayback.Enabled!=prefs.OriginalScripts;
+            sounds!=prefs.EnvironmentSounds || music!=prefs.Music || animate!=prefs.Animate || hideInteractions!=prefs.HideBridgeInteractions || bridgePlayback.Enabled!=prefs.OriginalScripts;
     }
     // The bridge and quarters can start and stop independently, including
     // when a late scene event replaces the quarters after the bridge loads.
@@ -200,7 +209,8 @@ namespace BridgeCustomizer {
         bool extras=GUILayout.Toggle(prefs.Crowd,"Match ambient characters (experimental)");
         bool motion=GUILayout.Toggle(prefs.Animate,"Animate added characters");
         bool scripts=GUILayout.Toggle(prefs.OriginalScripts,"Use original ambient scripts where available (experimental)");
-        bool audio=GUILayout.Toggle(prefs.Music,"Match background music");
+        bool audio=GUILayout.Toggle(prefs.Music,"Match background music (bridge and palace)");
+        bool environment=GUILayout.Toggle(prefs.EnvironmentSounds,"Match environmental sounds (bridge, quarters and palace)");
         GUILayout.Space(10);
         GUILayout.Label("Dargonus palace theme (experimental) - interior and exterior");
         int palace=GUILayout.SelectionGrid(prefs.PalaceTheme,PalaceLabels,5);
@@ -209,11 +219,11 @@ namespace BridgeCustomizer {
         if(palace>=0 && palace<PalaceLabels.Length && selected>=0 && selected<Titles.Length && banners>=0 && banners<Flags.Titles.Length &&
            quarters>=0 && quarters<Titles.Length && seat>=0 && seat<Thrones.Length &&
            (quarters!=prefs.CabinTheme || seat!=prefs.Throne || palace!=prefs.PalaceTheme || banners!=prefs.CeilingFlags || selected!=prefs.Theme || lights!=prefs.Lighting ||
-           collision!=prefs.PalaceCollision || hide!=prefs.HideBridgeInteractions || extras!=prefs.Crowd || motion!=prefs.Animate || scripts!=prefs.OriginalScripts || audio!=prefs.Music)) {
+           collision!=prefs.PalaceCollision || hide!=prefs.HideBridgeInteractions || extras!=prefs.Crowd || motion!=prefs.Animate || scripts!=prefs.OriginalScripts || audio!=prefs.Music || environment!=prefs.EnvironmentSounds)) {
             prefs.PalaceCollision=collision;
             prefs.HideBridgeInteractions=hide;
             prefs.CabinTheme=quarters; prefs.Throne=seat; prefs.PalaceTheme=palace; prefs.CeilingFlags=banners; prefs.Theme=selected; prefs.Lighting=lights; prefs.Crowd=extras;
-            prefs.Animate=motion; prefs.OriginalScripts=scripts; prefs.Music=audio;
+            prefs.Animate=motion; prefs.OriginalScripts=scripts; prefs.Music=audio; prefs.EnvironmentSounds=environment;
             try {prefs.Save(mod); saveError="";}
             catch(Exception e) {saveError="Unable to save settings. See UMM log.";Log(e.ToString());}
         }
@@ -292,13 +302,18 @@ namespace BridgeCustomizer {
     }
     static string lastMusicState;
     static string Track(string original) {
-        if(Game.Instance==null || !IsBridge(Game.Instance.CurrentlyLoadedArea))return original;
-        bool match=theme!=0 && music && Array.IndexOf(Tracks,original)>0;
-        string selected=match?Tracks[theme]:original;
+        if(Game.Instance==null)return original;
+        var area=Game.Instance.CurrentlyLoadedArea;
+        bool ship=IsBridge(area);
+        if(!ship && (!Palace.IsPeaceful(area) || Palace.CeremonyActive))return original;
+        int choice=ship?theme:palaceTheme;
+        string[] tracks=ship?Tracks:Palace.Tracks;
+        bool match=choice!=0 && music && Array.IndexOf(tracks,original)>0;
+        string selected=match?tracks[choice]:original;
         // This runs immediately before Wwise SetState, not after audio playback.
         if(lastMusicState==null || lastMusicState!=original) {
             lastMusicState=original??"";
-            Log("Bridge BGM: "+Titles[theme]+" | MusicSettingType "+(original??"<null>")+
+            Log((ship?"Bridge":"Palace")+" BGM: "+Titles[choice]+" | MusicSettingType "+(original??"<null>")+
                 " -> "+(selected??"<null>")+(match?" (matched)":" (unchanged)"));
         }
         return selected;

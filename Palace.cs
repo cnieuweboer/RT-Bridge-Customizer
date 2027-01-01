@@ -30,7 +30,13 @@ namespace BridgeCustomizer {
     static SceneWatch watch;
     const string CabinArt="VoidshipBridge_RTCabin_StaticForArt";
     const string Legacy=Outdoor+"_Deafaul_Mechanics";
-    const string Ceremony=Outdoor+"_CoronationCeremony_Mechanics";
+    internal const string Ceremony=Outdoor+"_CoronationCeremony_Mechanics";
+    internal static readonly string[] Tracks={"","ImperialWorld","FaithDargonusSoulmark","ChaosSoulmark","HopeDargonusSoulmark"};
+    internal static bool IsPeaceful(Kingmaker.Blueprints.Area.BlueprintAreaPart area) {
+        return area!=null && (area.AssetGuid==Interior || area.AssetGuid==Exterior);
+    }
+    internal static bool IsInside(Kingmaker.Blueprints.Area.BlueprintAreaPart area) {return area.AssetGuid==Interior;}
+    internal static bool CeremonyActive {get{return SceneManager.GetSceneByName(Ceremony).isLoaded;}}
     internal static string Status="";
 
     static string AreaName {get{return inside?Indoor:Outdoor;}}
@@ -44,6 +50,7 @@ namespace BridgeCustomizer {
     }
 
     static void Release() {
+        ReleaseSounds();
         ClearExtras();
         foreach(var r in hidden)if(r!=null)r.forceRenderingOff=false;
         hidden.Clear();
@@ -71,7 +78,7 @@ namespace BridgeCustomizer {
         var area=Game.Instance.CurrentlyLoadedArea;
         inCabin=Main.IsBridge(area);
         if(inCabin)desired=quarters;
-        else if(area==null || (area.AssetGuid!=Interior && area.AssetGuid!=Exterior))return;
+        else if(!IsPeaceful(area))return;
         if(desired==0)return;
         inside=area.AssetGuid==Interior;
         matchCollision=!inCabin && collision;
@@ -84,6 +91,7 @@ namespace BridgeCustomizer {
         if(prisoners!=null)captivePlayback.Update(dt);
     }
     static void Hide(GameObject root) {
+        HideSounds(root);
         if(matchCollision && root.name!="CandleComposite00")HidePalaceCollision(root);
         foreach(var light in root.GetComponentsInChildren<Light>(true)) {
             if(!light.enabled)continue;
@@ -120,7 +128,7 @@ namespace BridgeCustomizer {
                 string key=(inside?"I":"O")+choice;
                 Build(key);
                 meshCount=group.transform.childCount;
-                if(choice>=2)BuildEffects(key);
+                if(choice>=2){BuildEffects(key);BuildSounds(key);}
                 if(key=="O3" && defaults.isLoaded)AddCourtyardBody(defaults);
                 if(matchCollision && choice>=2)collisionCount=BuildPalaceCollision(key);
             }

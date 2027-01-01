@@ -23,7 +23,7 @@ The bridge watches the requested art and all three native conviction mechanics s
 
 In 1.7.2.2639, `SoulMark_Chaos_Bridge_AreaMechanics` unhides `Light_Chaos_Decorations_Bridge` at rank III and hides it for the later layout. The mechanics and full art scenes contain the same central cage mesh at (0, 0, -25). Suppress the early group even for forced Heretical. Its props, cages, banner and emblem contain 139 renderers, plus one separate stage-one post-processing volume. Include inactive descendants for later activation. Disabling the root would also affect gameplay and collision.
 
-Ship selectors retain saved value 3 for Full and use 5 for Early. Map both to mechanics index 3 for crowds, interactions and captives. Early uses the base art and base light scene. B5 references 139 mesh placements in EarlyBridgeLayout.txt and the 47 active settings of the original stage-one volume on layer 2. Keep the bridge bundle cache separate from cabin refreshes. The early music state is LightChaosHubSoulmark. Full uses ChaosSoulmark. Leave environmental audio to the game.
+Ship selectors retain saved value 3 for Full and use 5 for Early. Map both to mechanics index 3 for crowds, interactions and captives. Early uses the base art and base light scene. B5 references 139 mesh placements in EarlyBridgeLayout.txt and the 47 active settings of the original stage-one volume on layer 2. Keep the bridge bundle cache separate from cabin refreshes. The early music state is LightChaosHubSoulmark. Full uses ChaosSoulmark.
 
 CB rows are the quarters base (121 visuals, four surfaces and four cuts). CH rows add 22 visuals, 12 surfaces, 12 cuts, 34 lights and 264 particle systems. C3 reads both. When native Chaos mechanics are present keep the base and captives, suppress the native late group and only reconstruct CH for Full.
 
@@ -45,9 +45,19 @@ The inactive outdoor `Deafaul` scene model under `SoulMarks_PalaceElements/Chaos
 
 Compare each forced theme indoors and outdoors with a matching native save. Check the Heretical body near (-21.29, 69.19, -48.90) for correct pose and material. Reload Default, then Automatic. Check for duplicate grading, persistent bodies or changes to the coronation sequence.
 
+## Audio ownership (1.7.2.2639)
+
+Only Full enables the ship Chaos groups. Keep bridge and quarters choices separate even though the game activates both from SoulMark_Chaos_Full_AudioEtude. The ship shares one music state. Filter palace music separately using ImperialWorld, FaithDargonusSoulmark, ChaosSoulmark and HopeDargonusSoulmark. Exclude the coronation.
+
+Bind EtudeConnectedAudio by audio scene and group name. The DLC bridge and Footfall reuse the bridge name. All four groups start with inactive children and no bank reference. Toggle controls those children, including the bridge Chaos state zone. Save the last native request through the ambience prefix, ignore our own writes, and restore on release. Reconcile on scene replacement and IAudioSceneHandler.OnAudioReloaded. Avoid global Wwise changes.
+
+DecorationSounds.txt records layout key, event stem and world XYZ for active SoundFx and SoundEventsEmitter objects from native mechanics scenes. Check the original gain 100, pitch 50 and delay 0 when regenerating. C2 has 18 sources, CH has 44 and CB has none. I2/I3/I4 have 26/36/1 and O2/O3/O4 have 2/32/1. Exclude eight inactive indoor fires and the inactive legacy courtyard. Bridge art already includes its own emitters. SoundFx queues playback to frame end, so block queued starts when disabling it. Do not copy entire effect roots.
+
+Test opposite ship stages in each direction and reload Automatic. Listen around the central cage and cabin captives. Visit both palace areas, verify a single astrolabe on Iconoclast and check muted props after replacing native themes. Repeat with environmental matching off and music on, then reverse both settings. Check the UMM log for Ambience, Decoration audio and BGM entries.
+
 ## Patch boundaries and version checks
 
-`Main.InstallGroup` gives each group its own Harmony owner under `local.rogue.trader.bridgecustomizer.`. Roll back by that full ID only. The required `area` group handles load and lifecycle registration. Bridge `scenery` gates `lighting`, `music` and `interactions`. The `throne` group is independent. The `crowd` group gates actor management across locations and enables the separate `belt` and `censer` optimizations. Keep saved preferences intact when a dependency fails.
+`Main.InstallGroup` gives each group its own Harmony owner under `local.rogue.trader.bridgecustomizer.`. Roll back by that full ID only. The required `area` group handles load and lifecycle registration. Bridge `scenery` gates `lighting`, `music` and `interactions`. The `throne` and `ambience` groups are independent. The `crowd` group gates actor management across locations and enables the separate `belt` and `censer` optimizations. Keep saved preferences intact when a dependency fails.
 
 For game build 1.7.2.2639 the following checks use the installed managed assemblies as evidence. Reinspect the incoming Harmony instructions after updates or conflicts. Validate the entire pattern before emitting edits. On mismatch return the input intact and warn once per feature.
 

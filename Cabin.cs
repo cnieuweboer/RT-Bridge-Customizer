@@ -20,6 +20,7 @@ namespace BridgeCustomizer {
         return x>=100 && x<=155;
     }
     static void HideCabinProps(GameObject root) {
+        HideSounds(root);
         foreach(var r in root.GetComponentsInChildren<Renderer>(true)) {
             if(!CabinProp(r) || r.forceRenderingOff)continue;
             hidden.Add(r); r.forceRenderingOff=true;
@@ -77,6 +78,7 @@ namespace BridgeCustomizer {
                 string key=nativeChaos?"CH":choice==Main.Early?"CB":"C"+choice;
                 Build(key);
                 BuildEffects(key);
+                BuildSounds(key);
             }
             if(nativeChaos) {
                 foreach(var root in SceneManager.GetSceneByName(Main.Native[3]).GetRootGameObjects())

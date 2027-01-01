@@ -1,8 +1,14 @@
-# Bridge Customizer 0.12.2
+# Bridge Customizer 0.13.0
 
 Single-player preview for Rogue Trader 1.7.2.2639 on Windows with Unity Mod Manager. No game assets are bundled. See [compatibility notes](COMPATIBILITY.md).
 
-## What's new in 0.12.2
+## What's new in 0.13.0
+
+- **Match environmental sounds** is on by default. Full Heretical adds prisoner screams and cultist murmurs on the ship, and screams at the palace. Early Heretical keeps the normal room ambience. The quarters follow their own theme.
+- Censers, braziers and astrolabes now have positional sounds where the game uses them. Sounds built into the bridge scenery still follow its visual scene even if you disable the option.
+- **Match background music** now covers the peaceful palace interior and exterior. The bridge selection still controls the ship's music, including the quarters.
+
+## Changes in 0.12.2
 
 Both Heretical bridge overrides now add the original movement obstacle around the central cage if the game hasn't already supplied it. The raised floor remains in place. The Unity Mod Manager log now shows the original and selected bridge music states.
 
@@ -16,7 +22,7 @@ Choose **Heretical (Early)** or **Heretical (Full)** independently for the bridg
 
 - **Early** adds cages, bodies and Chaos decorations to the original bridge. Match lighting uses the original lighting with the early Heretical post-processing. Automatic ceiling flags follow the original bridge.
 - **Full** uses the transformed bridge with its statues, braziers, floor markings and dedicated lighting.
-- **Match background music** now recognises the early Heretical music and selects the correct track for either stage. Environmental sounds remain under game control.
+- **Match background music** now recognises the early Heretical music and selects the correct track for either stage.
 
 Reload a save or return from another area after changing settings.
 
@@ -104,7 +110,7 @@ One independent setting controls the peaceful palace interior and exterior. Sele
 
 The palace override includes lights, candles, particle effects and animated props from the installed game. The Heretical interior also adds three temporary prisoners in two cages. They use the original fear routines and fall back to animation playback if a routine cannot start. These actors are independent of the bridge crowd settings. The mod skips replacement when the matching palace is already present.
 
-**Match palace collision to theme** defaults to off. With it off, movement follows the original palace layout. You may walk through added decorations or encounter invisible obstacles. With it on, the mod removes collision and pathfinding obstacles from replaced decorations and adds those of the selected theme. Default clears the replaced conviction obstacles. Automatic and a matching native theme keep the game's collision. Dialogue, music and quest triggers remain under game control.
+**Match palace collision to theme** defaults to off. With it off, movement follows the original palace layout. You may walk through added decorations or encounter invisible obstacles. With it on, the mod removes collision and pathfinding obstacles from replaced decorations and adds those of the selected theme. Default clears the replaced conviction obstacles. Automatic and a matching native theme keep the game's collision. Dialogue and quest triggers remain under game control.
 
 **Warning** — New obstacles can block scripted movement or leave a party member standing inside a prop. Turn the option off and reload if a route is blocked.
 
@@ -159,7 +165,7 @@ Automatic follows the game. The mod keeps its hooks available for later selectio
 
 Ambient characters are experimental. The mod requests 26 Dogmatic, 13 Heretical or 14 Iconoclast lightweight characters at selected background positions. It skips spawning if the matching native mechanics scene is loaded. When replacing a native crowd, the mod hides its background characters, including their outlines and equipment attached after loading. Native scripts, sound and collision can remain. Processions, dialogue, extra interactive props and crowd effects from the original mechanics scenes are not recreated. Clipping or overlaps are possible, especially during events.
 
-The mod does not set conviction points, flags or etudes. It gives the added characters a separate temporary state marked to skip serialization and disposes it on area unload. Avoid co-op. The music option substitutes known hub music settings only. Other music and event audio may take priority.
+The mod does not set conviction points, flags or etudes. It gives the added characters a separate temporary state marked to skip serialization and disposes it on area unload. Avoid co-op. The music option substitutes known ship and palace music settings only. Other music and event audio may take priority.
 
 ## Revert
 

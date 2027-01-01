@@ -8,10 +8,11 @@ Area loading is required. If a patch group fails to install, Bridge Customizer a
 
 | Target | What changes and when |
 |---|---|
-| `Game.LoadArea(BlueprintArea, BlueprintAreaEnterPoint, AutoSaveMode, SaveInfo, Action)` | A prefix captures bridge settings before scene selection. |
+| `Game.LoadArea(BlueprintArea, BlueprintAreaEnterPoint, AutoSaveMode, SaveInfo, Action)` | A prefix captures area settings before scene selection. |
 | `BlueprintAreaPart.StaticScene` and `LightScene` getters | Postfixes select bridge scenery and optional matching lighting for a forced theme. |
 | `DlcVisualSwitch.Start` | A postfix applies the requested throne to the regular bridge, respecting the DLC check. |
-| `MusicStateHandler.HandleUpdateArea` | A transpiler filters only three area music selections passed to Wwise SetState. Both Heretical music states are recognised. Combat and story calls pass through. |
+| `EtudeConnectedAudio.Toggle(bool)` | A prefix adjusts the requested state only for the selected room’s Heretical ambience group. Disable **Match environmental sounds** if another mod controls those groups. |
+| `MusicStateHandler.HandleUpdateArea` | A transpiler filters only three area music selections passed to Wwise SetState. Only known regular bridge and peaceful palace music states are replaced. Combat and story calls pass through. |
 | `UnitSpawnerBase.Spawn()`, `EntityViewBase.AttachToData` and `DetachFromData` | Spawn and attach postfixes track hidden native actors. A detach prefix restores the view before reuse. |
 | `AbstractUnitEntityView.MarkRenderersAndCollidersAreUpdated` and `UnitViewHandsEquipment.RaiseModelSpawned` | Postfixes hide rebuilt visuals and newly attached equipment on tracked actors. |
 | `UnitViewHandsEquipment.UpdateBeltPrefabs()` | A transpiler extends the `Character.ForbidBeltItemVisualization` check to hidden NPC views. Owlcat still handles belt cleanup. Mods that replace this check may bypass the optimization. Renderer suppression remains active. |
@@ -33,4 +34,4 @@ If the music or belt code differs from the expected pattern, the affected filter
 
 Palace themes temporarily disable the global post-processing volumes in replaced conviction decoration scenes. A temporary profile reproduces the chosen layout's effects. Other grading or fog mods may affect the result. The Heretical courtyard uses a static mesh baked from the game's inactive posed model. These changes use existing scene events and add no Harmony patches.
 
-Area lifecycle events handle setup and cleanup. Unity scene events refresh palace and quarters decorations and reconcile late bridge crowds. A matching native crowd replaces temporary actors. A temporary update callback supports animation playback and script startup. Changes affect loaded scenes and temporary actors. The mod does not edit conviction scores, story flags, etudes or blueprint files.
+Area lifecycle events handle setup and cleanup. Audio reloads and scene events refresh room ambience. Matching decoration audio uses temporary SoundFx and SoundEventsEmitter components and disables matching sources on replaced quarters and palace props. Unity scene events refresh palace and quarters decorations and reconcile late bridge crowds. A matching native crowd replaces temporary actors. A temporary update callback supports animation playback and script startup. Changes affect loaded scenes and temporary actors. The mod does not edit conviction scores, story flags, etudes or blueprint files.
