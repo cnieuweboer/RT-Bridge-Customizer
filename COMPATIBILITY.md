@@ -29,4 +29,6 @@ The optional palace collision setting uses the existing scene events. It disable
 
 If the music or belt code differs from the expected pattern, the affected filter leaves the incoming code unchanged and reports a warning once.
 
+Palace themes temporarily disable the global post-processing volumes in replaced conviction decoration scenes. A temporary profile reproduces the chosen layout's effects. Other grading or fog mods may affect the result. The Heretical courtyard uses a static mesh baked from the game's inactive posed model. These changes use existing scene events and add no Harmony patches.
+
 Area lifecycle events handle setup and cleanup. Unity scene events refresh palace and quarters decorations and reconcile late bridge crowds. A matching native crowd replaces temporary actors. A temporary update callback supports animation playback and script startup. Changes affect loaded scenes and temporary actors. The mod does not edit conviction scores, story flags, etudes or blueprint files.

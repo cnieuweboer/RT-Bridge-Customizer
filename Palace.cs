@@ -49,6 +49,7 @@ namespace BridgeCustomizer {
         hidden.Clear();
         if(group!=null){group.SetActive(false); Object.Destroy(group);}
         group=null;
+        ClearPalaceVisuals();
         RestoreDecorationCollision();
         foreach(var name in bundles.Keys) {
             try {BundlesLoadService.Instance.UnloadBundle(name);}
@@ -117,8 +118,10 @@ namespace BridgeCustomizer {
                 Build(key);
                 meshCount=group.transform.childCount;
                 if(choice>=2)BuildEffects(key);
+                if(key=="O3" && defaults.isLoaded)AddCourtyardBody(defaults);
                 if(matchCollision && choice>=2)collisionCount=BuildPalaceCollision(key);
             }
+            MatchPalaceProfile(mask);
             for(int i=2;i<=4;i++)if((mask&(1<<i))!=0) {
                 foreach(var root in SceneManager.GetSceneByName(DecorationName(i)).GetRootGameObjects())
                     if(ArtRoots.Contains(root.name) || root.name=="CandleComposite00")Hide(root);

@@ -1,8 +1,12 @@
-# Bridge Customizer 0.10.2
+# Bridge Customizer 0.11.0
 
 Single-player preview for Rogue Trader 1.7.2.2639 on Windows with Unity Mod Manager. No game assets are bundled. See [compatibility notes](COMPATIBILITY.md).
 
-## What's new in 0.10.2
+## What's new in 0.11.0
+
+The Dargonus palace theme now matches colour grading, bloom, fog and other post-processing effects indoors and outdoors. Default removes conviction-specific effects. Automatic follows the game. The Heretical courtyard also includes the missing body when its original pose is available. These changes follow the existing palace selector, independently of collision.
+
+## Changes in 0.10.2
 
 Forcing a bridge theme now hides the early Heretical decorations and their post-processing effect, including the large cage that could remain on deck. Selecting Heretical uses the full layout's own cages. Automatic keeps the game's progression. No new setting is needed.
 

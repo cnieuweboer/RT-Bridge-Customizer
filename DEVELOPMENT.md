@@ -25,6 +25,14 @@ In 1.7.2.2639, `SoulMark_Chaos_Bridge_AreaMechanics` unhides `Light_Chaos_Decora
 
 With an early Heretical save, test each forced theme with crowd matching and interaction hiding off. Only forced Heretical should show the full layout's cage. Check late mechanics loads, art replacement and return to Automatic. Verify original visibility and grading return and the quarters stay independent.
 
+## Palace profiles and courtyard body
+
+In 1.7.2.2639 each peaceful conviction scene has a separate global volume under `PostProcessingVolumes (1)` on layer 2, priority 0, weight 1. Follow its shared profile reference into the scene bundle's sharedAssets. Compare active components and enabled parameter overrides with `PalaceProfiles.cs` after game updates. The indoor Faith, Chaos and Hope profiles have 49, 49 and 50 overrides. Outdoors they have 48, 45 and 48. Only outdoor Chaos omits the master curve. Leave base lighting, local volumes and the indoor timeline volume alone.
+
+The inactive outdoor `Deafaul` scene model under `SoulMarks_PalaceElements/ChaosPalaceElemetnts/Corpses` matches the Heretical decoration's mesh, material and 162 world transforms. Bake the skin once into a temporary mesh while the source stays inactive. Do not instantiate the character. The default scene can arrive late. Its handle is already watched. Release the baked mesh and temporary profile components on refresh and restore only volumes the mod disabled.
+
+Compare each forced theme indoors and outdoors with a matching native save. Check the Heretical body near (-21.29, 69.19, -48.90) for correct pose and material. Reload Default, then Automatic. Check for duplicate grading, persistent bodies or changes to the coronation sequence.
+
 ## Patch boundaries and version checks
 
 `Main.InstallGroup` gives each group its own Harmony owner under `local.rogue.trader.bridgecustomizer.`. Roll back by that full ID only. The required `area` group handles load and lifecycle registration. Bridge `scenery` gates `lighting`, `music` and `interactions`. The `throne` group is independent. The `crowd` group gates actor management across locations and enables the separate `belt` and `censer` optimizations. Keep saved preferences intact when a dependency fails.
