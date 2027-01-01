@@ -309,8 +309,66 @@ namespace BridgeCustomizer {
             }
         } catch(Exception e) {ClearDecals();Log("Could not restore Heretical decals: "+e);}
     }
+    // The rank III decorations live in mechanics, independently of the art scene.
+    // Even forced Chaos loads the later layout with its own copy of the cage.
+    static class EarlyChaos {
+        static SceneWatch watch;
+        static readonly List<Renderer> hidden=new List<Renderer>();
+        static readonly List<UnityEngine.Rendering.Volume> volumes=new List<UnityEngine.Rendering.Volume>();
+        internal static void Apply() {
+            if(watch!=null)return;
+            try {
+                watch=new SceneWatch(new[]{ExpectedArt,Native[3]},Refresh,Clear);
+                watch.Start();
+            } catch(Exception e) {Clear();Log("Early Heretical decoration override failed: "+e);}
+        }
+        static void Refresh() {
+            Restore();
+            var game=Game.Instance;
+            if(game==null || !IsBridge(game.CurrentlyLoadedArea) || theme==0)return;
+            var scene=SceneManager.GetSceneByName(Native[3]);
+            if(!scene.isLoaded || !SceneManager.GetSceneByName(ExpectedArt).isLoaded)return;
+            var art=game.CurrentlyLoadedArea.StaticScene;
+            if(art==null || art.SceneName!=ExpectedArt)return;
+            foreach(var root in scene.GetRootGameObjects()) {
+                if(root.name!="Light_Chaos_Decorations_Bridge")continue;
+                // Include inactive children in case the etude unhides them later.
+                // Keep the map object, surface colliders and navigation intact.
+                foreach(Transform group in root.transform) {
+                    switch(group.name) {
+                    case "props": case "cages": case "banner": case "emblem":
+                        foreach(var r in group.GetComponentsInChildren<Renderer>(true)) {
+                            if(r.forceRenderingOff)continue;
+                            hidden.Add(r);
+                            r.forceRenderingOff=true;
+                        }
+                        break;
+                    case "PostProcessingVolumes (stage_1)":
+                        foreach(var v in group.GetComponentsInChildren<UnityEngine.Rendering.Volume>(true)) {
+                            if(!v.enabled)continue;
+                            volumes.Add(v);
+                            v.enabled=false;
+                        }
+                        break;
+                    }
+                }
+                Log("Suppressed early Heretical bridge decorations: "+hidden.Count+" renderers, "+volumes.Count+" volumes");
+            }
+        }
+        static void Restore() {
+            foreach(var r in hidden)if(r!=null)r.forceRenderingOff=false;
+            foreach(var v in volumes)if(v!=null)v.enabled=true;
+            hidden.Clear();
+            volumes.Clear();
+        }
+        internal static void Clear() {
+            if(watch!=null){watch.Stop();watch=null;}
+            Restore();
+        }
+    }
     static void Clear() {
         status="Waiting for bridge";
+        EarlyChaos.Clear();
         BridgeInteractions.Clear();
         Palace.Clear();
         ClearDecals();
@@ -338,6 +396,7 @@ namespace BridgeCustomizer {
             if(theme==3)RestoreDecals();
             if(theme==0)return;
             status="Active bridge: "+Titles[theme];
+            EarlyChaos.Apply();
             if(InteractionOverride!=0)BridgeInteractions.Apply();
             if(!crowd || !NativeCrowd.Ready)return;
             crowdWatch=new SceneWatch(new[]{ExpectedArt,Native[2],Native[3],Native[4]},RefreshCrowd,StopCrowd);

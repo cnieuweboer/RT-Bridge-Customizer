@@ -23,6 +23,8 @@ Area loading is required. If a patch group fails to install, Bridge Customizer a
 
 The optional interaction override also listens for scene loads while on the regular bridge. In the replaced SoulMark mechanics scenes it hides the bridge inspection markers, Dogmatic altar objects and central dynamic cover. It temporarily disables their colliders, grid modifiers and navigation cuts. Mods moving or reusing these objects may overlap. The mod leaves the serialized interaction state alone.
 
+All forced bridge themes suppress the early Heretical bridge props and post-processing volume through scene events. Mods reusing those visual groups may overlap. This applies independently of ambient characters, lighting and interaction settings. It adds no Harmony patches.
+
 The optional palace collision setting uses the existing scene events. It disables decoration mesh colliders, box colliders and rectangular navigation cuts on replaced palace scenery and recreates the selected layout under a temporary parent. Mods that change these decoration roots or scripted walking routes may overlap. The option defaults to off and adds no Harmony patches.
 
 If the music or belt code differs from the expected pattern, the affected filter leaves the incoming code unchanged and reports a warning once.

@@ -1,8 +1,12 @@
-# Bridge Customizer 0.10.1
+# Bridge Customizer 0.10.2
 
 Single-player preview for Rogue Trader 1.7.2.2639 on Windows with Unity Mod Manager. No game assets are bundled. See [compatibility notes](COMPATIBILITY.md).
 
-## What's new in 0.10.1
+## What's new in 0.10.2
+
+Forcing a bridge theme now hides the early Heretical decorations and their post-processing effect, including the large cage that could remain on deck. Selecting Heretical uses the full layout's own cages. Automatic keeps the game's progression. No new setting is needed.
+
+## Changes in 0.10.1
 
 The bridge now adjusts its crowd when the game's own conviction NPCs load or unload after you enter. A matching native crowd takes priority over temporary actors.
 

@@ -19,6 +19,12 @@ The bridge watches the requested art and all three native conviction mechanics s
 
 `NativePlayback.cs` starts queued scripts in small batches. Owlcat drives running scripts. Register the update callback only for pending startup or active fallback clips. One Heretical routine changes combat mode and must use clips. Avoid general scene or actor polling.
 
+## Early Heretical bridge
+
+In 1.7.2.2639, `SoulMark_Chaos_Bridge_AreaMechanics` unhides `Light_Chaos_Decorations_Bridge` at rank III and hides it for the later layout. The mechanics and full art scenes contain the same central cage mesh at (0, 0, -25). Suppress the early group even for forced Heretical. Its props, cages, banner and emblem contain 139 renderers, plus one separate stage-one post-processing volume. Include inactive descendants for later activation. Disabling the root would also affect gameplay and collision.
+
+With an early Heretical save, test each forced theme with crowd matching and interaction hiding off. Only forced Heretical should show the full layout's cage. Check late mechanics loads, art replacement and return to Automatic. Verify original visibility and grading return and the quarters stay independent.
+
 ## Patch boundaries and version checks
 
 `Main.InstallGroup` gives each group its own Harmony owner under `local.rogue.trader.bridgecustomizer.`. Roll back by that full ID only. The required `area` group handles load and lifecycle registration. Bridge `scenery` gates `lighting`, `music` and `interactions`. The `throne` group is independent. The `crowd` group gates actor management across locations and enables the separate `belt` and `censer` optimizations. Keep saved preferences intact when a dependency fails.
